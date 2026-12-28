@@ -1,5 +1,8 @@
 # Dagua Agent Team
 
+> [!IMPORTANT]
+> **Early beta notice (2026-12-29):** External-agent session tracking, continuation and cleanup are still being improved. For now, start with native delegation in your current agent or the offline demo. We do not recommend connecting external clients that hold important conversations, memories or work data. Real external calls may consume quota and leave client-owned history; do not manually delete shared client databases. A newer version is undergoing independent testing. Previous versions and history remain available.
+
 [简体中文](README.md) · **1.1.0-beta.1** · [Windows download](https://github.com/lten44/dagua-agent-team/releases/tag/v1.1.0-beta.1) · [MIT](LICENSE)
 
 **Keep your Codex workflow and add teammates when you need them.**
