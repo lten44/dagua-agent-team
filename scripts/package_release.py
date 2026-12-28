@@ -12,6 +12,7 @@ FILES = (
     "docs/demo.gif", "scripts/dispatch.py", "scripts/blind_review.py",
     "scripts/doctor.py", "scripts/demo.py", "scripts/selftest.py",
     "scripts/package_release.py", "tests/test_team.py", "tests/test_adapters.py",
+    "tests/test_portable.py", ".github/workflows/portable.yml",
     ".github/workflows/test.yml", ".gitignore", ".gitattributes",
 )
 

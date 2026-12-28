@@ -295,17 +295,23 @@ def acp(send, receive, p, task, cwd, selected, agent=DSH):
         send(dict(jsonrpc="2.0", id=seq, method=method, params=args))
         while True:
             m = receive()
+            if not isinstance(m,dict):
+                raise Stop("acp_protocol")
             if "method" in m:
                 if "id" in m:
                     send(dict(jsonrpc="2.0",id=m["id"],result={"outcome":{"outcome":"cancelled"}}))
                     raise Stop("permission_requested")
-                params=m.get("params",{})
-                u=params.get("update",{})
                 if m["method"]!="session/update":
                     continue
+                params=m.get("params")
+                if not isinstance(params,dict) or not isinstance(params.get("update"),dict):
+                    raise Stop("acp_protocol")
+                u=params["update"]
                 if method=="session/prompt" and params.get("sessionId",args["sessionId"] if agent==DSH else None)!=args["sessionId"]:
                     raise Stop("session_mismatch")
-                if method=="session/prompt" and u.get("sessionUpdate")=="config_option_update":
+                if method in ("session/prompt","session/set_config_option") and u.get("sessionUpdate")=="config_option_update":
+                    if params.get("sessionId",args["sessionId"])!=args["sessionId"]:
+                        raise Stop("session_mismatch")
                     if not correct(model(u).get("currentValue")):
                         raise Stop("route_mismatch")
                 if method=="session/prompt" and u.get("sessionUpdate")=="agent_message_chunk":
@@ -314,16 +320,31 @@ def acp(send, receive, p, task, cwd, selected, agent=DSH):
                     raise Stop("unexpected_tool")
             elif m.get("id")==seq:
                 if "error" in m:
-                    raise Stop(classify(str(m["error"])))
+                    code=classify(str(m["error"]))
+                    if method=="session/set_config_option" and code=="remote_error":
+                        code="model_switch_failed"
+                    raise Stop(code)
+                if "result" not in m or (method!="session/close" and not isinstance(m["result"],dict)):
+                    raise Stop("acp_protocol")
                 return m["result"]
 
     hello=rpc("initialize",protocolVersion=1,clientCapabilities={})
     if agent!=DSH and hello.get("protocolVersion")!=1:
         raise Stop("unsupported_acp")
     state = rpc("session/new",cwd=str(cwd),mcpServers=[])
-    sid = state["sessionId"]
+    sid = state.get("sessionId")
+    if not isinstance(sid,str) or not sid.strip():
+        raise Stop("acp_protocol")
     def model(obj):
-        return next((o for o in obj.get("configOptions",[]) if o["id"]=="model"),{})
+        options=obj.get("configOptions",[])
+        if not isinstance(options,list) or not all(isinstance(o,dict) for o in options):
+            raise Stop("acp_protocol")
+        matches=[o for o in options if o.get("id")=="model"]
+        if not matches:
+            raise Stop("missing_model_option")
+        if len(matches)!=1 or matches[0].get("type","select")!="select":
+            raise Stop("acp_protocol")
+        return matches[0]
     def choices(x):
         if isinstance(x, list):
             for v in x:

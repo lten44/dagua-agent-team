@@ -48,7 +48,39 @@ Optional absolute paths in this file are agy_exe for agy.exe and dsh_launcher fo
 
 Existing 1.0 settings work unchanged. For a new install, ask Codex to detect programs with `scripts/doctor.py`, then pipe your approved settings as UTF-8 JSON into `python scripts/doctor.py --init`. Existing files are never overwritten. Discovery does not start clients or verify login. Do not use settings supplied by strangers.
 
-For custom ACP add `"acp_agents":{"reviewer":{"exe":"<absolute path to trusted .exe>","mode":"--acp","model":"<selected model ID>"}}` to your settings. The only modes are `stdio` (no argument), `acp` and `--acp`. Verify the client's tool permissions first. A missing model confirmation stops that worker. Use `reviewer` or `claude` as external task keys. Native Codex subagents run in chat, outside the script. Claude flags and login were checked locally. Replies for the new adapters were tested with simulated clients only.
+For custom ACP add `"acp_agents":{"reviewer":{"exe":"<absolute path to trusted .exe>","mode":"--acp","model":"<selected model ID>"}}` to your settings. The only modes are `stdio` (no argument), `acp` and `--acp`. Verify the client's tool permissions first. A missing model confirmation stops that worker. Use `reviewer` or `claude` as external task keys. Native Codex subagents run in chat, outside the script. Claude flags and login were checked locally. Maintainer reply tests for new adapters used simulated clients only.
+
+### Community report on Windows (experimental)
+
+[One contributor](https://github.com/lten44/dagua-agent-team/issues/2#issuecomment-8147686524) verified preflight, matching the current model and simple text replies with Hermes 1.1.1 and OpenCode 2.6.7. Hermes may include extra reasoning text. Live switching, wrong-model refusal, tool permissions, costs and other platforms remain unverified.
+
+Merge only the entries you need into `acp_agents` in `settings.local.json`. Replace the fictional paths with resolved absolute paths to trusted local .exe files (no environment variable expansion). Supply your own model IDs. Restrict tools in each client before checking it.
+
+```json
+{
+  "acp_agents": {
+    "hermes": {"exe": "C:/Tools/Hermes/hermes-acp.exe", "mode": "stdio", "model": "<YOUR_HERMES_MODEL_ID>"},
+    "opencode": {"exe": "C:/Tools/OpenCode/opencode-cli.exe", "mode": "acp", "model": "<YOUR_OPENCODE_MODEL_ID>"}
+  }
+}
+```
+
+```powershell
+python -B scripts/dispatch.py --check hermes
+python -B scripts/dispatch.py --check opencode
+```
+
+| Diagnostic | What to check |
+|---|---|
+| `invalid_settings` / `missing_acp_launcher` | Check configuration, absolute path format and mode, or whether the file exists, respectively |
+| `unsupported_acp` / `acp_protocol` | Check ACP v1, launch arguments and response structure |
+| `missing_model_option` | Session or switch reply lacks the `model` option |
+| `route_unavailable` | Target ID matches neither the current model nor available choices |
+| `model_switch_failed` / `route_mismatch` | Switch rejected or target value unconfirmed. Check ID and access |
+
+Preflight opens a session and may switch models without sending a prompt. A failed pre-send check blocks that worker's prompt. Later drift or permission requests stop processing but cannot recall sent content. Instructions cannot sandbox tools. Closing an OpenCode session may leave history. Check retention and pricing first.
+
+Run `python -B tests/test_portable.py -v` without clients. The portable matrix covers configuration and mocked protocol only. The CLI and demo remain Windows-only.
 
 > Use $dagua-agent-team. Ask Antigravity to review this anonymized flow from a first-time user's perspective and DSH to find one failing edge case. Verify each claim locally. Do not edit the project.
 

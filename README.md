@@ -89,7 +89,39 @@ python -B -X utf8 .\scripts\demo.py
 
 运行 `python -B scripts/dispatch.py --check reviewer`。预检会启动程序、建立会话并核对模型，不发题。实际任务中用 `reviewer` 作键。可配置多个不同名称，使用小写字母开头，后续可含数字、短横线或下划线。客户端不能确认指定模型时停止该路。仅发现 Gemini、OpenCode 或 Ollama 命令不代表支持派工。
 
-**验证范围**　Claude Code 已做本机参数和登录检查。Claude Code 回传、通用 ACP 协议和三路并发通过模拟进程测试，尚未用这些新接入口验证线上模型。客户端可能有自主工具权限，务必先在客户端限制权限。
+**验证范围**　Claude Code 已做本机参数和登录检查。维护者对新接入口的回传和三路并发仅做过模拟测试。
+
+### Windows 社区实测示例（实验性）
+
+[一位贡献者的实测记录](https://github.com/lten44/dagua-agent-team/issues/2#issuecomment-8147686524)覆盖 Hermes 1.1.1 和 OpenCode 2.6.7 的预检、当前模型匹配和简单文本回传。Hermes 可能附带额外推理文字。未验证真实换模、拒绝错误模型、工具权限、计费或其他系统。
+
+将需要的条目合入 `settings.local.json` 的 `acp_agents`，保留原条目。示例路径是虚构的，请换成本机可信、已解析的绝对 .exe 路径（不会展开环境变量）和各客户端自己的模型 ID。先在客户端限制工具权限，再逐路预检。
+
+```json
+{
+  "acp_agents": {
+    "hermes": {"exe": "C:/Tools/Hermes/hermes-acp.exe", "mode": "stdio", "model": "<YOUR_HERMES_MODEL_ID>"},
+    "opencode": {"exe": "C:/Tools/OpenCode/opencode-cli.exe", "mode": "acp", "model": "<YOUR_OPENCODE_MODEL_ID>"}
+  }
+}
+```
+
+```powershell
+python -B scripts/dispatch.py --check hermes
+python -B scripts/dispatch.py --check opencode
+```
+
+| 诊断 | 排查方法 |
+|---|---|
+| `invalid_settings` / `missing_acp_launcher` | 前者检查配置、路径格式和启动模式，后者检查文件是否存在 |
+| `unsupported_acp` / `acp_protocol` | 核对 ACP v1、启动参数和响应结构 |
+| `missing_model_option` | 会话或切换回执缺少 `model` 项，检查客户端版本 |
+| `route_unavailable` | 当前模型不匹配，候选中也找不到目标 ID |
+| `model_switch_failed` / `route_mismatch` | 切换请求被拒，或客户端未确认目标值。核对模型 ID 和可用权限 |
+
+预检只建会话和核验模型，可能尝试换模。该路发题前核验失败时不会发送任务。发题后发生模型漂移或权限请求只能中止，无法撤回已发内容。提示词不能隔离工具，OpenCode 关闭会话也不保证删除历史。先核对服务费用和数据保留设置。
+
+离线核心测试可运行 `python -B tests/test_portable.py -v`，无需客户端。跨平台矩阵只测配置与模拟协议，CLI 和 demo 仍仅限 Windows。
 
 ### 只用反重力也可以
 
