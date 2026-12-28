@@ -1,5 +1,8 @@
 # Dagua Agent Team
 
+> [!IMPORTANT]
+> **早期测试版使用提醒（2026-12-29）**：外部 Agent 的会话记录、续聊与残留清理仍在完善。首次使用建议仅体验当前会话的原生协作或离线演示，暂不建议将外部协作接入已有重要会话、记忆或工作数据的账号。真实外部调用可能消耗额度并留下客户端历史；不要手动删除客户端共享数据库。更完善的版本正在独立测试，旧版本和历史仍保留。
+
 [English](README.en.md) · **1.1.0-beta.1** · [下载 Windows 试用包](https://github.com/lten44/dagua-agent-team/releases/tag/v1.1.0-beta.1) · [MIT](LICENSE)
 
 **在你已经用惯的 Codex 里，给自己加几个助手。**
