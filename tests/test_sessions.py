@@ -84,6 +84,7 @@ def fake(agent,cmd,env,cwd,timeout):
     assert cmd==[d.HERE.parent/'fixture.exe']
     return original(agent,[sys.executable,'-B',str(d.HERE.parent/'peer.py'),'--peer'],env,cwd,timeout)
 d.process=fake
+sys.stdout.reconfigure(encoding="utf-8")  # Match dispatch.py's __main__ on non-UTF-8 Windows.
 sys.exit(d.main())
 """
 
@@ -124,6 +125,7 @@ class Sessions(unittest.TestCase):
         self.methods = wire.read_text(encoding="utf8").splitlines()
         if rc==2:
             return r.stderr.decode()
+        self.assertTrue(r.stdout.strip(), r.stderr)
         return [json.loads(line) for line in r.stdout.splitlines()]
 
     def start(self):
@@ -170,6 +172,9 @@ class Sessions(unittest.TestCase):
             with self.subTest(scenario=scenario):
                 rows=self.call(*self.resume,scenario=scenario,rc=1)
                 self.assertEqual(rows[-1]["code"],code)
+                if scenario=="quota":
+                    self.assertEqual(rows[-1]["event"],"alert")
+                    self.assertIn("额度不足",rows[-1]["message"])
                 self.assertNotIn("session/new",self.methods)
                 self.assertNotIn("session/prompt",self.methods)
                 self.assertNotIn("session/set_config_option",self.methods)
