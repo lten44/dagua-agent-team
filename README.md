@@ -6,7 +6,7 @@
 
 看到模拟结果 163 和 30、重叠时间大于零及 PASS 即通过。演示不消耗外部助手额度，主控对话本身可能计费。Hermes 主控待实测。首次真实派工前先批准助手、资料、工具权限和费用范围。主控报告各路成败，遇到额度问题立即提醒，不自动换线。
 
-[English](README.en.md) · **通用 ACP 预览 2** · [先读测试说明](HOST-TEST.md) · [MIT](LICENSE)
+[English](README.en.md) · **通用 ACP 预览 3** · [先读测试说明](HOST-TEST.md) · [MIT](LICENSE)
 
 | 能力 | Windows | Linux / macOS |
 |---|---|---|
@@ -153,8 +153,8 @@ python -B -X utf8 .\scripts\dispatch.py --check antigravity
 
 先通过 [DeepSeek Harness 官方项目](https://github.com/deepseek-ai/deepseek-harness) 安装并配置你自己的模型服务。需支持 `dsh --profile acp`。图形客户端登录不一定能供 ACP 使用。若依赖本地网关，网关要开着。
 
-1. 运行 `python -B -X utf8 .\scripts\dispatch.py --list-routes`。命令创建并关闭本地 ACP 会话，不发题。列表是本地配置，请勿截图外传。
-2. 在安装目录复制 settings.example.json 为 settings.local.json。把输出中你确认过计费方式的一整对值填入 dsh_route，例如下面的格式。示例名需要替换。已有本地配置时只改对应字段。
+1. 在技能目录中，若没有 settings.local.json，复制 settings.example.json 为该文件。已有配置只改对应字段。Windows 桌面版 0.4.0-alpha.2 用户在列路由前先填 `dsh_launcher`，例如 `C:/Apps/DeepSeek Harness/resources/runtime/cli/bin/dsh.cmd`，替换成可信安装目录的绝对路径。npm 默认布局可留空。
+2. 运行 `python -B -X utf8 .\scripts\dispatch.py --list-routes`。命令创建并关闭本地 ACP 会话，不发题。列表请勿外传。把确认过计费方式的一整对值填入 dsh_route，替换下面的示例名。
 3. 运行 `python -B -X utf8 .\scripts\dispatch.py --check dsh`。看到 preflight_ok 表示候选中存在这个组合。派发时再次确认实际选中项。无法确认就停止。
 
 ```json
@@ -165,7 +165,7 @@ python -B -X utf8 .\scripts\dispatch.py --check antigravity
 }
 ```
 
-默认查找用户 npm 下的 dsh.cmd，支持官方桌面版生成的 Node 启动器及标准 npm 布局。出现 dsh_launcher 可用 `Get-Command dsh.cmd` 查找自己的可信启动器并填绝对路径，也支持兼容 ACP 的官方 dsh.exe。no_acp_routes 或 route_unavailable 时核对客户端版本和路由格式。不要填密钥。此包没有为所有 DSH 版本做兼容保证。
+[桌面版反馈 #3](https://github.com/lten44/dagua-agent-team/issues/3) 中的 Electron 启动器只按固定模板识别，不执行批处理。若报 `dsh_launcher`，检查安装根目录的 `DeepSeek Harness.exe`、`resources/app.asar` 和上述启动器。文件布局检查不能证明来源可信。保留原 Node 启动器、标准 npm 布局及兼容 ACP 的官方 dsh.exe。新模板仅做过合成测试，社区报告了客户端握手，真实桌面版端到端待验。不要填密钥。
 
 ## 4　第一次真跑
 

@@ -1,4 +1,4 @@
-# 大瓜团队 · 通用 ACP 预览 2
+# 大瓜团队 · 通用 ACP 预览 3
 
 ## 快速开始 · 加载技能后复制这句话
 
@@ -60,6 +60,8 @@ printf '%s\n' '{"reviewer":"Return only 17+26."}' | python3 -B scripts/dispatch.
 ```
 
 ## 4　Windows 可选真实测试，单独授权
+
+使用 DeepSeek Harness 0.4.0-alpha.2 桌面版时，先按 [DSH 说明](README.md#只用-dsh-也可以) 设置可信的 dsh.cmd。只测识别逻辑可运行 `python -B tests/test_dsh_desktop.py -v`，使用合成文件，无需安装客户端。实机反馈请区分列路由、预检、发送和回收四步，只报阶段和脱敏错误码。
 
 先按 README 配置自己的线路、客户端权限及费用上限。不得将主控或其别名再当助手。以下只适用于 Hermes 主控且你明确批准反重力和 DSH 的情形。先分别预检，均通过且确认费用后才运行第二段。
 

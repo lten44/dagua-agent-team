@@ -118,6 +118,40 @@ def check_agy():
             "--disable-slash-commands"], env
 
 
+DESKTOP_DSH = Path("resources/runtime/cli/bin/dsh.cmd")
+DESKTOP_SHIM = (
+    "@echo off",
+    "setlocal DisableDelayedExpansion",
+    'set "ELECTRON_RUN_AS_NODE=1"',
+    r'"%~dp0..\..\..\..\DeepSeek Harness.exe" --expose-internals '
+    r'"%~dp0..\..\..\app.asar\dsh\node_modules\@deepseek-ai\dsh-desktop-host\lib\cli.js" %*',
+    "exit /b %errorlevel%",
+)
+
+
+def desktop_dsh(launcher, raw, env):
+    # Recognize the 0.4.0-alpha.2 shim as data. Never interpret a command from it.
+    lines = tuple(line.strip() for line in raw.splitlines() if line.strip())
+    if (not WINDOWS or not re.fullmatch("[a-zA-Z]:", launcher.drive)
+            or not launcher.match(str(DESKTOP_DSH)) or lines != DESKTOP_SHIM):
+        raise Stop("dsh_launcher")
+    root = launcher.parents[4]
+    exe = root / "DeepSeek Harness.exe"
+    archive = root / "resources/app.asar"
+    try:
+        for path in (launcher, exe, archive):
+            if not path.is_file() or path.resolve(strict=True) != path:
+                raise Stop("dsh_launcher")
+    except (OSError, RuntimeError) as exc:
+        raise Stop("dsh_launcher") from exc
+    # cli.js is a virtual path inside the ASAR file, not a normal disk file.
+    cli = archive / "dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js"
+    for key in ("NODE_OPTIONS", "NODE_PATH", "ELECTRON_NO_ASAR"):
+        env.pop(key, None)
+    env["ELECTRON_RUN_AS_NODE"] = "1"
+    return [exe, "--expose-internals", cli, "--profile", "acp"], env
+
+
 def check_dsh():
     env = os.environ.copy()
     configured=settings().get("dsh_launcher")
@@ -129,7 +163,14 @@ def check_dsh():
     if launcher.suffix.lower()!=".cmd":
         raise Stop("dsh_launcher")
     standard=launcher.parent/"node_modules/@deepseek-ai/dsh/lib/bin.js"
-    raw = launcher.read_text(encoding="utf-8-sig")
+    try:
+        raw = launcher.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as exc:
+        raise Stop("dsh_launcher") from exc
+    if "electron_run_as_node" in raw.lower() or ("app.asar" in raw.lower() and "--expose-internals" in raw):
+        if not configured:
+            raise Stop("dsh_launcher")
+        return desktop_dsh(launcher, raw, env)
     paths = [re.search(r'(?im)^set "'+k+r'=([^"]+)"', raw) for k in ("DSH_NODE","DSH_BIN")]
     if any(paths):
         if not all(m and Path(m[1]).is_absolute() and Path(m[1]).is_file() for m in paths):

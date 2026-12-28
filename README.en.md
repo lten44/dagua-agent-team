@@ -6,7 +6,7 @@
 
 Expect 163 and 30, positive local overlap and PASS. The demo uses no external worker credits. Your host chat may still cost money. Hermes hosting remains unverified. Before live use, approve the workers, shared data, tool permissions and cost limits. The coordinator reports each outcome, flags quota problems immediately and never switches routes automatically.
 
-[简体中文](README.md) · **Generic ACP preview 2** · [Test guide (Chinese)](HOST-TEST.md) · [MIT](LICENSE)
+[简体中文](README.md) · **Generic ACP preview 3** · [Test guide (Chinese)](HOST-TEST.md) · [MIT](LICENSE)
 
 Linux and macOS are experimental and unverified. Try python3 -B scripts/demo.py. Only generic ACP text workers are enabled on POSIX. Use an absolute path to a trusted executable with execute permission in acp_agents, e.g. /opt/tools/reviewer. The host supplies identity and approved names automatically. Manual preflight after approval: `python3 -B scripts/dispatch.py --host lead --allow reviewer --check reviewer`. Built-in adapters and external video review require Windows. Native delegation depends on your host.
 
@@ -50,7 +50,9 @@ Run the checks below from the installed directory. Only connect the workers you 
 | Custom ACP (experimental) | Trusted native executable with ACP v1 and a `model` select option | `python scripts/dispatch.py --check reviewer` |
 | Video | Antigravity, [FFmpeg](https://ffmpeg.org/download.html) with libx264 and ffprobe | Prepare locally first |
 
-For DSH, copy settings.example.json to settings.local.json and replace dsh_route with one complete pair of provider and model IDs from your local list. Check the cost first. Run `python scripts/dispatch.py --check dsh`. The selected route is verified before dispatch. Unknown IDs stop that worker. Keep your route list private.
+For DSH, copy settings.example.json to settings.local.json only if absent. Before listing routes on Windows desktop 0.4.0-alpha.2, set `dsh_launcher` to your trusted absolute path, e.g. `C:/Apps/DeepSeek Harness/resources/runtime/cli/bin/dsh.cmd`. The dispatcher recognizes the fixed [#3 shim](https://github.com/lten44/dagua-agent-team/issues/3) without running batch code. Check the install root for DeepSeek Harness.exe and resources/app.asar. Layout checks do not authenticate a publisher. Synthetic tests only, live desktop integration pending. Legacy Node and npm layouts remain available.
+
+Run `python scripts/dispatch.py --list-routes`, check costs and set dsh_route to one provider/model pair from your private list. Run `python scripts/dispatch.py --check dsh`. Preflight checks availability. The selected route is verified before dispatch. Unknown IDs stop that worker.
 
 Optional absolute paths in this file are agy_exe for agy.exe and dsh_launcher for the trusted dsh.cmd or compatible dsh.exe. Use forward slashes in JSON. Defaults use the local Google CLI installation or PATH and the user's npm directory for DSH. Never place keys here.
 

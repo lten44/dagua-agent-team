@@ -1,13 +1,14 @@
-"""Build a clean Windows archive from an explicit list. No Git history or local config."""
+"""Build a clean archive from an explicit list. No Git history or local config."""
 import hashlib
 import json
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "Dagua-Agent-Team-ACP-preview2-experimental.zip"
+RELEASE = "Dagua-Agent-Team-ACP-preview3-experimental.zip"
 FILES = (
     "HOST-TEST.md", "tests/test_host.py",
+    "tests/test_dsh_desktop.py",
     "README.md", "README.en.md", "LICENSE", "SECURITY.md", "CONTRIBUTING.md",
     "CHANGELOG.md", "SKILL.md", "settings.example.json", "agents/openai.yaml",
     "docs/demo.gif", "scripts/dispatch.py", "scripts/blind_review.py",

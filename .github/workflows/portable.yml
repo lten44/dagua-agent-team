@@ -7,7 +7,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Hosted arm64 capacity cancelled the previous Mac job before checkout.
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -17,5 +18,5 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -B tests/test_portable.py -v
-      - run: python -B scripts/demo.py --host hermes
+      # test_host runs the CLI demo for both hermes and studio-lead.
       - run: python -B tests/test_host.py -v
