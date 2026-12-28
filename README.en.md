@@ -6,9 +6,13 @@
 
 Expect 163 and 30, positive local overlap and PASS. The demo uses no external worker credits. Your host chat may still cost money. Hermes hosting remains unverified. Before live use, approve the workers, shared data, tool permissions and cost limits. The coordinator reports each outcome, flags quota problems immediately and never switches routes automatically.
 
-[简体中文](README.md) · **Generic ACP preview 3** · [Test guide (Chinese)](HOST-TEST.md) · [MIT](LICENSE)
+[简体中文](README.md) · **Generic ACP preview 4** · [Test guide (Chinese)](HOST-TEST.md) · [MIT](LICENSE)
 
-Linux and macOS are experimental and unverified. Try python3 -B scripts/demo.py. Only generic ACP text workers are enabled on POSIX. Use an absolute path to a trusted executable with execute permission in acp_agents, e.g. /opt/tools/reviewer. The host supplies identity and approved names automatically. Manual preflight after approval: `python3 -B scripts/dispatch.py --host lead --allow reviewer --check reviewer`. Built-in adapters and external video review require Windows. Native delegation depends on your host.
+**Custom ACP only.** Try `python -B scripts/dispatch.py --host lead --allow reviewer --probe reviewer` for initialize only. This starts the client without requesting a session or verifying a model. Full --check can leave empty sessions. Normal tasks still use temporary directories. Use --keep-session on an approved text job and --resume reviewer=LOCAL_KEY on the next job with the same host and approved worker. Each worker requires its own key. Unsupported or unverified restoration stops without a new session. Test offline with `python -B tests/test_sessions.py -v`.
+
+Keep the key and work/sessions directory private. Each binding.json contains the client session ID, worker, scope digest, version and status. No transcript is stored by this feature. Only --show-session-id explicitly exposes the ID in tracked output. Resume only ready bindings. Never retry pending tasks or force a busy lock. Check client history separately before retiring a local workspace. Closing a connection does not erase client history. [ACP session lifecycle](https://agentclientprotocol.com/protocol/v1/session-setup) · [Local lifecycle guide (Chinese)](SESSIONS.md).
+
+Linux and macOS are experimental. The prior preview passed mocked CLI tests on Ubuntu and macOS Intel. Live integrations remain unverified. Try python3 -B scripts/demo.py. Only generic ACP text workers are enabled on POSIX. Use an absolute path to a trusted executable with execute permission in acp_agents, e.g. /opt/tools/reviewer. The host supplies identity and approved names automatically. Manual preflight after approval: `python3 -B scripts/dispatch.py --host lead --allow reviewer --check reviewer`. Built-in adapters and external video review require Windows. Native delegation depends on your host.
 
 Load the skill in your chosen coordinator's session. Hermes hosting is unverified. The examples below show Codex and legacy commands. For this preview use --host with one explicit --allow per approved worker. Try python -B scripts/demo.py --host hermes offline first.
 

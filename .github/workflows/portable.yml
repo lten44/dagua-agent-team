@@ -20,3 +20,4 @@ jobs:
       - run: python -B tests/test_portable.py -v
       # test_host runs the CLI demo for both hermes and studio-lead.
       - run: python -B tests/test_host.py -v
+      - run: python -B tests/test_sessions.py -v

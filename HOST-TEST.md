@@ -1,4 +1,4 @@
-# 大瓜团队 · 通用 ACP 预览 3
+# 大瓜团队 · 通用 ACP 预览 4
 
 ## 快速开始 · 加载技能后复制这句话
 
@@ -9,7 +9,7 @@
 | 能力 | Windows | Linux / macOS |
 |---|---|---|
 | 当前会话与原生助手 | 取决于宿主 | 取决于宿主 |
-| 离线双路演示、通用 ACP 文本 | 本地模拟通过 | 实验实现，待实机和 CI 验证 |
+| 离线双路演示、通用 ACP 文本 | 本地模拟通过 | 上版 Ubuntu、macOS Intel 模拟通过，真实客户端待验 |
 | 内置反重力、DSH、Claude Code、外发审片 | 保留原有校验 | 未开放，返回 windows_only_adapter |
 
 主控会组织命令，无需记参数。只想体验时加载技能后发送上面一句即可。以下命令供手动排查。
@@ -25,11 +25,14 @@ python -B scripts/demo.py --host hermes
 python -B scripts/demo.py --host studio-lead
 python -B tests/test_host.py -v
 python -B tests/test_portable.py -v
+python -B tests/test_sessions.py -v
 ```
 
 两次演示均应有两个 sent、两个 received、本地重叠时间大于零和 PASS。两个独立模拟进程固定回复，主控脚本分别验算 6×25+13＝163 和 11+19＝30。没有访问真实助手。主控测试共 3 项（Windows 跳过 POSIX 专项），协议测试 6 项。
 
 ## 2　选一个主控
+
+[会话探测和续聊](SESSIONS.md) 可单独离线验证。只反馈客户端版本、探测是否新增空会话、续聊是否接上和脱敏错误码。不要发 ID、索引、工作目录或会话原文。
 
 - Hermes 新 Bot 请先核对该 Agent 的 HERMES_HOME，将 dagua-agent-team 文件夹放在它的 skills 目录中。默认位置为 ~/.hermes/skills/dagua-agent-team/SKILL.md。新开该 Bot 的私有会话，确认可通过技能列表或 skill_view 读取本版。检查技能与终端工具是否获准，以及终端能否访问该目录和已批准的可执行文件。容器、远程或 WSL 终端不能假定满足条件。不要放开全局权限。不同 Agent 仍可能共享本机 CLI 登录。
 - Codex 可放在用户 ~/.agents/skills 下，新会话用 $dagua-agent-team。只用原生子代理时照旧，无需外部调度。
