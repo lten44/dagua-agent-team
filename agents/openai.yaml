@@ -1,0 +1,4 @@
+interface:
+  display_name: "大瓜 · Codex 多 Agent 协作"
+  short_description: "用 Codex 调度反重力和 DSH，并行派工、独立验收或视频盲审"
+  default_prompt: "使用 $dagua-agent-team 由 Codex 拆分任务，安排我指定的助手独立审查并汇总验证。"
