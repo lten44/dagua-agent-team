@@ -2,11 +2,19 @@
 
 ## 快速开始 · 加载技能后复制这句话
 
-> 请用 dagua-agent-team 带我入门。告诉我何时需要协作、谁当主控、怎样选助手。只允许你在技能目录运行一次离线演示，收回两份模拟答案并独立验算。不要登录、改配置或调用真实助手。不能执行就说明原因。
+> 请用 dagua-agent-team 带我入门，只跑一次离线模拟并验算两份答案。不登录、不改配置、不调用真实助手。
 
 看到模拟结果 163 和 30、重叠时间大于零及 PASS 即通过。演示不消耗外部助手额度，主控对话本身可能计费。Hermes 主控待实测。首次真实派工前先批准助手、资料、工具权限和费用范围。主控报告各路成败，遇到额度问题立即提醒，不自动换线。
 
-[English](README.en.md) · **Windows 主控自选预览 1** · [先读测试说明](HOST-TEST.md) · [MIT](LICENSE)
+[English](README.en.md) · **通用 ACP 预览 2** · [先读测试说明](HOST-TEST.md) · [MIT](LICENSE)
+
+| 能力 | Windows | Linux / macOS |
+|---|---|---|
+| 当前会话与原生助手 | 取决于宿主 | 取决于宿主 |
+| 离线双路演示、通用 ACP 文本 | 本地模拟通过 | 实验实现，待实机和 CI 验证 |
+| 内置反重力、DSH、Claude Code、外发审片 | 保留原有校验 | 未开放，返回 windows_only_adapter |
+
+主控会组织命令，无需记参数。只想体验时加载技能后发送上面一句即可。以下命令供手动排查。
 
 在自己选定的主助手会话加载技能。下文以 Codex 和旧版兼容命令为例。新测试请按上方说明显式指定主控和获准助手。Hermes 主控尚待实机验证。
 
@@ -44,7 +52,7 @@ python -B -X utf8 .\scripts\demo.py
 
 第一条只查环境，缺少不用的客户端可以忽略。第二条检查安全退出与回执。第三条启动两个本地模拟进程。如果看到 `PASS | verified 163 and 30`，说明离线派发与验算成功。真实登录另查。
 
-外部调度和离线演示需要 Windows、PowerShell 和 [Python 3.10 或更新版本](https://www.python.org/downloads/windows/)。脚本只用 Python 标准库。没有附带客户端、账号、视频、密钥或第三方程序。macOS 和 Linux 未适配。
+脚本需要 [Python 3.10 或更新版本](https://www.python.org/downloads/)。下文为 Windows 示例，Linux 和 macOS 请看 [POSIX 测试步骤](HOST-TEST.md)。脚本只用 Python 标准库。没有附带客户端、账号、视频、密钥或第三方程序。
 
 <a id="install"></a>
 
@@ -85,7 +93,7 @@ python -B -X utf8 .\scripts\demo.py
 
 ### 接一个自选 ACP 助手（实验性）
 
-适用于采用标准输入输出、协议版本 1、支持 [configOptions](https://agentclientprotocol.com/protocol/session-config-options) 且模型项 ID 为 `model` 的程序。只允许指定本机可信 .exe，启动模式限 `stdio`（无附加参数）、`acp` 或 `--acp`。客户端需自行完成登录。把下面的字段合入个人配置，两个占位值必须替换。
+适用于采用标准输入输出、协议版本 1、支持 [configOptions](https://agentclientprotocol.com/protocol/session-config-options) 且模型项 ID 为 `model` 的程序。只允许指定本机可信可执行文件的绝对路径（Windows 限 .exe），启动模式限 `stdio`（无附加参数）、`acp` 或 `--acp`。客户端需自行完成登录。把下面的字段合入个人配置，两个占位值必须替换。
 
 ```json
 {
@@ -129,7 +137,7 @@ python -B scripts/dispatch.py --check opencode
 
 预检只建会话和核验模型，可能尝试换模。该路发题前核验失败时不会发送任务。发题后发生模型漂移或权限请求只能中止，无法撤回已发内容。提示词不能隔离工具，OpenCode 关闭会话也不保证删除历史。先核对服务费用和数据保留设置。
 
-离线核心测试可运行 `python -B tests/test_portable.py -v`，无需客户端。跨平台矩阵只测配置与模拟协议，CLI 和 demo 仍仅限 Windows。
+离线核心测试可运行 `python -B tests/test_portable.py -v`，无需客户端。三系统矩阵还会运行模拟 CLI，远程结果待确认。
 
 ### 只用反重力也可以
 

@@ -25,15 +25,18 @@ def worker(agent):
             return 0
         method = msg["method"]
         result = {}
-        if method == "session/new":
+        if method == "initialize":
+            result = {"protocolVersion":1, "agentCapabilities":{"sessionCapabilities":{"close":{}}}}
+        elif method == "session/new":
             result = {"sessionId":"demo","configOptions":[
-                {"id":"model","currentValue":'["offline","sample"]'}]}
+                {"id":"model","currentValue":'["offline","sample"]' if agent==d.DSH else "sample"}]}
         elif method == "session/prompt":
-            if "4,11,19,8" not in msg["params"]["prompt"][0]["text"]:
+            frames = agent=="mock-frames"
+            if ("25 fps" if frames else "4,11,19,8") not in msg["params"]["prompt"][0]["text"]:
                 return 1
-            time.sleep(.25)
-            reply(method="session/update", params={"update":{
-                "sessionUpdate":"agent_message_chunk","content":{"text":"30"}}})
+            time.sleep(.45 if frames else .25)
+            reply(method="session/update", params={"sessionId":"demo","update":{
+                "sessionUpdate":"agent_message_chunk","content":{"text":"163" if frames else "30"}}})
             result = {"stopReason":"end_turn"}
         reply(id=msg["id"],result=result)
         if method == "session/close":
@@ -42,27 +45,24 @@ def worker(agent):
 
 
 def main():
-    if sys.platform != "win32":
-        print("Windows required")
-        return 2
     parser=argparse.ArgumentParser()
     parser.add_argument("--host",default="codex")
     host=parser.parse_args().host
     print("OFFLINE DEMO | simulated host and workers, no accounts or quota",host)
-    jobs = {d.AGY:"Frames in 6 seconds + 13 frames at 25 fps?",
-            d.DSH:"Sum the items strictly above 8 in 4,11,19,8."}
+    jobs = {"mock-frames":"Frames in 6 seconds + 13 frames at 25 fps?",
+            "mock-sum":"Sum the items strictly above 8 in 4,11,19,8."}
     results, times = {}, {}
 
-    def launch(agent):
-        return [sys.executable, "-B", str(Path(__file__).resolve()), agent], os.environ.copy()
+    def launch(agent,listing):
+        if agent not in jobs:
+            raise d.Stop("unknown_agent")
+        return [sys.executable, "-B", str(Path(__file__).resolve()), agent], os.environ.copy(), "sample"
 
     for agent, task in jobs.items():
         print(f"{agent:13} {task}")
-    with patch.object(d,"check_agy",lambda: launch(d.AGY)), \
-         patch.object(d,"check_dsh",lambda: launch(d.DSH)), \
-         patch.object(d,"route",lambda: ["offline","sample"]), \
-         patch.object(d,"settings",return_value={}), \
-         patch.object(sys,"argv",["dispatch.py","--host",host,"--allow",d.AGY,"--allow",d.DSH,"--timeout","15"]), \
+    with patch.object(d,"prepare_agent",launch), \
+         patch.object(d,"settings",return_value={"acp_agents":dict.fromkeys(jobs)}), \
+         patch.object(sys,"argv",["dispatch.py","--host",host,"--allow","mock-frames","--allow","mock-sum","--timeout","15"]), \
          patch.object(sys,"stdin",io.TextIOWrapper(io.BytesIO(json.dumps(jobs).encode()))), \
          patch.object(sys,"stdout",io.StringIO()) as output:
         status=d.main()
@@ -75,7 +75,7 @@ def main():
         times[agent,event]=row["seconds"]
         if event=="received":
             results[agent]=row["answer"]
-    expected = {d.AGY:str(6*25+13),d.DSH:str(sum(i for i in (4,11,19,8) if i>8))}
+    expected = {"mock-frames":str(6*25+13),"mock-sum":str(sum(i for i in (4,11,19,8) if i>8))}
     if status or results != expected:
         print("FAIL | missing or unexpected reply")
         return 1
@@ -89,4 +89,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(worker(sys.argv[1]) if len(sys.argv)==2 and sys.argv[1] in (d.AGY,d.DSH) else main())
+    sys.exit(worker(sys.argv[1]) if len(sys.argv)==2 and sys.argv[1] in (d.AGY,d.DSH,"mock-frames","mock-sum") else main())

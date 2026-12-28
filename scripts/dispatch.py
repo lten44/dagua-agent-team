@@ -1,4 +1,4 @@
-"""Windows text dispatch. Input: a UTF-8 JSON object on stdin. Output: JSON Lines."""
+"""Text dispatch. Input: a UTF-8 JSON object on stdin. Output: JSON Lines."""
 import argparse
 import concurrent.futures
 import contextlib
@@ -8,6 +8,7 @@ from pathlib import Path
 import queue
 import re
 import shutil
+import signal
 import subprocess as sp
 import sys
 import tempfile
@@ -17,6 +18,7 @@ import time
 
 
 HERE = Path(__file__).resolve().parent
+WINDOWS = os.name == "nt"
 CONFIG = HERE.parent / "settings.local.json"
 AGY = "antigravity"
 DSH = "dsh"
@@ -70,7 +72,8 @@ def validate_settings(value):
         if (name in (*BUILTINS,"both","codex") or not re.fullmatch(r"[a-z][a-z0-9_-]{0,30}",name)
                 or not isinstance(spec,dict) or set(spec)!={"exe","mode","model"}
                 or not all(isinstance(v,str) and v.strip() for v in spec.values())
-                or not Path(spec["exe"]).is_absolute() or Path(spec["exe"]).suffix.lower()!=".exe"
+                or "\0" in spec["exe"] or not Path(spec["exe"]).is_absolute()
+                or (WINDOWS and Path(spec["exe"]).suffix.lower()!=".exe")
                 or spec["mode"] not in ACP_MODES):
             raise ValueError
     return value
@@ -203,7 +206,8 @@ def claude(cmd,env,cwd,task,timeout):
 
 
 def options(env):
-    return dict(env=env, stdout=sp.PIPE, stderr=sp.PIPE, creationflags=sp.CREATE_NO_WINDOW)
+    platform = {"creationflags": sp.CREATE_NO_WINDOW} if WINDOWS else {"start_new_session": True}
+    return dict(env=env, stdout=sp.PIPE, stderr=sp.PIPE, shell=False, **platform)
 
 
 @contextlib.contextmanager
@@ -258,13 +262,27 @@ def process(agent, cmd, env, cwd, timeout):
         try:
             p.wait(timeout=1)
         except sp.TimeoutExpired:
-            p.terminate()
-            p.wait(timeout=5)
+            if WINDOWS:
+                p.terminate()
+            else:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(p.pid, signal.SIGTERM)
+            try:
+                p.wait(timeout=3)
+            except sp.TimeoutExpired:
+                p.kill()
+                p.wait(timeout=2)
             emit(agent,"terminated")
+        if not WINDOWS:
+            # Descendants may retain the pipes even after the session leader exits.
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(p.pid, signal.SIGKILL)
         reader.join(1)
         err.join(1)
-        p.stdout.close()
-        p.stderr.close()
+        if not reader.is_alive():
+            p.stdout.close()
+        if not err.is_alive():
+            p.stderr.close()
 
 
 def agy(send, receive, p, task, cwd):
@@ -412,6 +430,8 @@ def failure(agent, code):
 
 
 def prepare_agent(agent,listing):
+    if not WINDOWS and agent in BUILTINS:
+        raise Stop("windows_only_adapter")
     if agent==AGY:
         return *check_agy(),None
     if agent==CLAUDE:
@@ -424,6 +444,8 @@ def prepare_agent(agent,listing):
     exe=Path(spec["exe"])
     if not exe.is_file():
         raise Stop("missing_acp_launcher")
+    if not WINDOWS and not os.access(exe, os.X_OK):
+        raise Stop("acp_not_executable")
     return [exe,*ACP_MODES[spec["mode"]]],os.environ.copy(),spec["model"]
 
 
@@ -492,11 +514,11 @@ def main():
     parser.add_argument("--host-alias", action="append", default=[])
     parser.add_argument("--allow", action="append", default=[], help="one approved worker per flag")
     args=parser.parse_args()
-    if os.name!="nt":
-        parser.error("Windows only")
+    if os.name not in ("nt","posix"):
+        parser.error("unsupported_platform")
     if os.environ.get("DAGUA_TEAM_WORKER"):
         parser.error("nested_dispatch_denied")
-    guarded = args.host is not None or args.allow or args.host_alias
+    guarded = not WINDOWS or args.host is not None or args.allow or args.host_alias
     if guarded:
         if not args.host or not args.allow or not all(
                 re.fullmatch(r"[a-z][a-z0-9_-]{0,30}", name)

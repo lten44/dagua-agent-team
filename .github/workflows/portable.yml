@@ -17,3 +17,5 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -B tests/test_portable.py -v
+      - run: python -B scripts/demo.py --host hermes
+      - run: python -B tests/test_host.py -v

@@ -27,6 +27,23 @@ MESSAGE = {"method": "session/update", "params": {
 
 
 class Portable(unittest.TestCase):
+    def test_posix_guards_without_launch(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(d, "WINDOWS", False):
+            exe=Path(tmp).resolve()/"trusted acp"
+            exe.touch()
+            cfg=d.validate_settings({"acp_agents":{"worker":dict(exe=str(exe),mode="acp",model="chosen")}})
+            with patch.object(d,"settings",return_value=cfg), patch.object(d.os,"access") as access:
+                access.return_value=False
+                with self.assertRaisesRegex(d.Stop,"acp_not_executable"):
+                    d.prepare_agent("worker",False)
+                access.return_value=True
+                self.assertEqual(d.prepare_agent("worker",False)[0],[exe,"acp"])
+                self.assertTrue(d.options({})["start_new_session"])
+                self.assertFalse(d.options({})["shell"])
+                for builtin in d.BUILTINS:
+                    with self.assertRaisesRegex(d.Stop,"windows_only_adapter"):
+                        d.prepare_agent(builtin,False)
+
     def test_config_only_no_launch(self):
         with tempfile.TemporaryDirectory() as tmp:
             exe = Path(tmp).resolve() / "stub.exe"
@@ -36,11 +53,12 @@ class Portable(unittest.TestCase):
                 with self.assertRaisesRegex(d.Stop, "missing_acp_launcher"):
                     d.prepare_agent("worker", False)
                 exe.touch()
+                exe.chmod(0o700)
                 for mode, args in [("stdio", []), ("acp", ["acp"]), ("--acp", ["--acp"])]:
                     spec["mode"] = mode
                     d.validate_settings(cfg)
                     self.assertEqual(d.prepare_agent("worker", False)[0], [exe, *args])
-            for path in ["relative.exe", "%LOCALAPPDATA%/stub.exe", str(exe.with_suffix(".cmd"))]:
+            for path in ["relative.exe", "%LOCALAPPDATA%/stub.exe"] + ([str(exe.with_suffix(".cmd"))] if d.WINDOWS else []):
                 spec["exe"] = path
                 with self.assertRaises(ValueError):
                     d.validate_settings(cfg)

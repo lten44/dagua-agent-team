@@ -25,7 +25,7 @@ def main():
     parser.add_argument("--init",action="store_true",help="Create settings.local.json once from selected UTF-8 JSON on stdin")
     args=parser.parse_args()
     print("Dagua Agent Team | offline checks")
-    core = sys.platform == "win32" and sys.version_info >= (3, 10)
+    core = os.name in ("nt","posix") and sys.version_info >= (3, 10)
     print("Runtime:", sys.platform, sys.version.split()[0], "OK" if core else "UNSUPPORTED")
     if not core:
         return 1
@@ -39,12 +39,22 @@ def main():
             print("INIT FAILED | check permissions and settings format")
             return 2
         print("CREATED settings.local.json")
-    print("Codex only: no external setup required | check subagent availability in your chat")
+    print("Native-only: check delegation availability in the current session")
     try:
         cfg = d.settings()
     except d.Stop:
         print("INVALID settings.local.json | see settings.example.json")
         return 2
+    if not d.WINDOWS:
+        print("POSIX preview | generic ACP text only; built-in clients and video require Windows")
+        for name in cfg.get("acp_agents",{}):
+            try:
+                d.prepare_agent(name,False)
+            except d.Stop as exc:
+                print("ACP",name,str(exc))
+            else:
+                print("ACP",name,"FOUND | unverified")
+        return 0
     path = cfg.get("agy_exe") or Path(os.environ["LOCALAPPDATA"]) / "agy/bin/agy.exe"
     found = Path(path).is_file() or (not cfg.get("agy_exe") and shutil.which("agy.exe"))
     print("Antigravity:", "FOUND" if found else "MISSING agy.exe")

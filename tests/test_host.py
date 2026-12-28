@@ -1,4 +1,4 @@
-"""Windows host contract. Exercise the public CLI without any provider."""
+"""Host contract. Exercise the public CLI without any provider."""
 import json
 import os
 from pathlib import Path
@@ -11,6 +11,35 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Host(unittest.TestCase):
+    @unittest.skipUnless(os.name=="posix","requires POSIX executable permissions and shebang")
+    def test_posix_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            scripts=root/"scripts"
+            scripts.mkdir()
+            for name in ("dispatch.py","doctor.py","demo.py"):
+                (scripts/name).write_bytes((ROOT/"scripts"/name).read_bytes())
+            stub=root/"local acp;stub"
+            stub.write_text("#!/usr/bin/env python3\nfrom pathlib import Path\nimport sys,os\n"
+                            "assert sys.argv[1:]==['acp'] and os.getenv('DAGUA_TEAM_WORKER')=='1'\n"
+                            "sys.path.insert(0,str(Path(__file__).parent/'scripts'))\n"
+                            "import demo\nsys.exit(demo.worker('mock-sum'))\n")
+            cfg={"acp_agents":{"local":{"exe":str(stub),"mode":"acp","model":"sample"}}}
+            def call(script, args, data=None):
+                return sp.run([sys.executable,"-B",str(scripts/script),*args],
+                              input=json.dumps(data).encode(),capture_output=True,timeout=15,cwd=root)
+            self.assertEqual(call("doctor.py",["--init"],cfg).returncode,0)
+            flags=["--host","lead","--allow","local"]
+            check=flags+["--check","local"]
+            self.assertIn(b"acp_not_executable",call("dispatch.py",check).stdout)
+            stub.chmod(0o700)
+            self.assertIn(b"preflight_ok",call("dispatch.py",check).stdout)
+            reply=call("dispatch.py",flags,{"local":"4,11,19,8"})
+            self.assertEqual(reply.returncode,0,(reply.stdout,reply.stderr))
+            self.assertEqual(json.loads(reply.stdout.splitlines()[-1])["answer"],"30")
+            self.assertIn(b"windows_only_adapter",call("dispatch.py",[
+                "--host","lead","--allow","dsh","--check","dsh"]).stdout)
+
     def test_simulated_hosts(self):
         for host in ("hermes", "studio-lead"):
             with self.subTest(host=host):

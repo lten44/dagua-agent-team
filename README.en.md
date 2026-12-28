@@ -2,11 +2,13 @@
 
 ## Quick start · Paste this after loading the skill
 
-> Walk me through dagua-agent-team. Explain when to collaborate, who coordinates and how to select workers. Run only one offline demo in the skill directory. Collect both simulated replies and independently verify them. Do not sign in, change settings or call live workers. If blocked, explain why.
+> Show me dagua-agent-team. Run one offline demo and verify both replies. No sign-in, configuration changes or live workers.
 
 Expect 163 and 30, positive local overlap and PASS. The demo uses no external worker credits. Your host chat may still cost money. Hermes hosting remains unverified. Before live use, approve the workers, shared data, tool permissions and cost limits. The coordinator reports each outcome, flags quota problems immediately and never switches routes automatically.
 
-[简体中文](README.md) · **Windows host preview 1** · [Test guide (Chinese)](HOST-TEST.md) · [MIT](LICENSE)
+[简体中文](README.md) · **Generic ACP preview 2** · [Test guide (Chinese)](HOST-TEST.md) · [MIT](LICENSE)
+
+Linux and macOS are experimental and unverified. Try python3 -B scripts/demo.py. Only generic ACP text workers are enabled on POSIX. Use an absolute path to a trusted executable with execute permission in acp_agents, e.g. /opt/tools/reviewer. The host supplies identity and approved names automatically. Manual preflight after approval: `python3 -B scripts/dispatch.py --host lead --allow reviewer --check reviewer`. Built-in adapters and external video review require Windows. Native delegation depends on your host.
 
 Load the skill in your chosen coordinator's session. Hermes hosting is unverified. The examples below show Codex and legacy commands. For this preview use --host with one explicit --allow per approved worker. Try python -B scripts/demo.py --host hermes offline first.
 
@@ -22,7 +24,7 @@ The export runs two frames long. The transcript lacks the final “s”. Verify 
 
 ![Two local workers return simulated answers for verification](docs/demo.gif)
 
-## Optional offline demo on Windows with Python 3.10+
+## Optional offline demo with Python 3.10+
 
 In the folder containing SKILL.md, run these commands in PowerShell.
 
@@ -88,7 +90,7 @@ python -B scripts/dispatch.py --check opencode
 
 Preflight opens a session and may switch models without sending a prompt. A failed pre-send check blocks that worker's prompt. Later drift or permission requests stop processing but cannot recall sent content. Instructions cannot sandbox tools. Closing an OpenCode session may leave history. Check retention and pricing first.
 
-Run `python -B tests/test_portable.py -v` without clients. The portable matrix covers configuration and mocked protocol only. The CLI and demo remain Windows-only.
+Run `python -B tests/test_portable.py -v` without clients. The matrix also runs mock CLI tests. Remote results are pending.
 
 > Use $dagua-agent-team. Ask Antigravity to review this anonymized flow from a first-time user's perspective and DSH to find one failing edge case. Verify each claim locally. Do not edit the project.
 

@@ -256,6 +256,8 @@ def main():
     parser.add_argument("--extra-reads",type=int,choices=range(5),default=1)
     parser.add_argument("--timeout",type=int,default=480)
     args=parser.parse_args()
+    if sys.platform != "win32" and args.authorized:
+        parser.error("windows_only_adapter")
     if not 30<=args.timeout<=1800:
         parser.error("timeout must be 30..1800")
     try:
