@@ -1,11 +1,37 @@
 # Dagua Agent Team
 
 > [!IMPORTANT]
-> **早期测试版使用提醒（2026-12-29）**：外部 Agent 的会话记录、续聊与残留清理仍在完善。首次使用建议仅体验当前会话的原生协作或离线演示，暂不建议将外部协作接入已有重要会话、记忆或工作数据的账号。真实外部调用可能消耗额度并留下客户端历史；不要手动删除客户端共享数据库。更完善的版本正在独立测试，旧版本和历史仍保留。
+> **v1.2.0-beta.1 使用提醒**　第一次请用当前会话的原生协作或离线演示。外部和混合协作仍属实验，只在隔离测试账号和独立客户端配置下用虚构资料试用。新建 Bot 或更换目录不能保证隔离已有记忆。真实调用可能消耗额度，客户端可能保留会话、日志和记忆。请勿手动删除共享数据库。
+>
+> 项目模式默认仅存本地元数据（可能含会话 ID），保存真实问答全文需逐轮明确同意。原生历史归宿主，客户端内能否找到或接续原会话仍需实测。退出只预览，卸载不清历史。旧版 1.0 / 1.1 测试包不含本版项目管理功能。
 
-[English](README.en.md) · **1.1.0-beta.1** · [下载 Windows 试用包](https://github.com/lten44/dagua-agent-team/releases/tag/v1.1.0-beta.1) · [MIT](LICENSE)
+## 快速开始 · 加载技能后复制这句话
 
-**在你已经用惯的 Codex 里，给自己加几个助手。**
+> 打开大瓜团队。先看看当前会话能否直接委派，告诉我原生、外部、混合三种方式的区别和记录归属。先不启动外部客户端。
+
+原生协作看当前宿主实际开放的工具，例如 Codex 子代理或 Hermes 的 delegate_task。无需安装外部助手。简单问题直接回答。主控选择专家、找反例并独立验收。Python 无法自行探测会话工具，doctor.py 只显示主控报告的状态，缺少外部程序不代表不能原生委派。
+
+**想试项目记录和续聊？** 在解压后的技能目录执行 `python -B scripts/team.py tour`，或说“请在独立演示项目里离线跑两轮，查记录，归档后预览清理，不删除”。预期 163 / 30 → 164 / 31。只存合成记录，不调用真实助手。[项目记录、停止、恢复、清理](PROJECTS.md)
+
+外部文本入口适合文字核算、原文校对和找反例，只发送获准文字，不允许助手调用工具或打开文件、图像、音视频。需要看原件时选择有相应权限的原生助手，或单独授权视频审查。
+
+旧的一次性演示 `python -B scripts/demo.py` 仍可用，不建立项目索引。主控对话本身可能计费。首次真实派工前先批准助手、资料、工具权限和费用范围。主控报告各路成败，遇到额度问题立即提醒，不自动换线。
+
+[English](README.en.md) · **v1.2.0-beta.1** · [先读测试说明](HOST-TEST.md) · [MIT](LICENSE)
+
+**只查能不能连上？** 对已配置的自选 ACP 助手说“只探测握手，不建会话”。需要保留上下文时再说“保留这次会话，下次接着聊”。[续聊、权限和清理说明](SESSIONS.md)。普通任务仍相互隔离。
+
+| 能力 | Windows | Linux / macOS |
+|---|---|---|
+| 当前会话与原生助手 | 取决于宿主 | 取决于宿主 |
+| 离线双路演示、通用 ACP 文本 | 本地模拟通过 | Preview 5 在 Ubuntu、macOS Intel 模拟通过，真实客户端待验 |
+| 内置反重力、DSH、Claude Code、外发审片 | 保留原有校验 | 未开放，返回 windows_only_adapter |
+
+主控会组织命令，无需记参数。普通 dispatch.py 仍按原行为运行，需项目记录时选择 team.py run。以下旧命令供兼容和手动排查。
+
+在自己选定的主助手会话加载技能。下文以 Codex 和旧版兼容命令为例。新测试请按上方说明显式指定主控和获准助手。[社区反馈](https://github.com/lten44/dagua-agent-team/issues/5) 覆盖旧版 Hermes 主控的部分本地流程，新版真实客户端待复测。
+
+**在你已经用惯的对话里，给自己加几个助手。**
 
 我也看过 Orca 和 T3。对我来说，最费时间的是换一个工作台之后，还得把平时怎么拆任务、怎么验收、哪些地方不能动，再磨合一遍。我的项目约定写在 AGENTS.md 里，常用方法做成了 Skills，很多决定就在当前对话里。所以我把多助手协作也做成了一个 Codex Skill。
 
@@ -17,11 +43,11 @@
 | 反重力、DSH 或其中之一 | 按第三节接入。视频盲审仅支持反重力 |
 | Claude Code 或其他 ACP 客户端 | 第三节有实验性文本接入。先用无敏感内容的小任务验证 |
 
-### 复制到 Codex 试试
+### 复制到有原生委派能力的宿主试试
 
-> 使用 $dagua-agent-team，只用 Codex，请并行委派两个子代理。A 核对时长，要求 15 秒、25 fps，实际 377 帧。B 核对片尾文字，确认稿是“让灵感被看见”，字幕抄录是“让灵感被看”。你收回结果再验算，说明哪些还得看原片。不要调用外部助手。
+> 使用 dagua-agent-team，只用当前会话的原生委派工具（如 Hermes delegate_task），请并行委派两个子代理。A 核对时长，要求 15 秒、25 fps，实际 377 帧。B 核对片尾文字，确认稿是“让灵感被看见”，字幕抄录是“让灵感被看”。你收回结果再验算，说明哪些还得看原片。不要调用外部助手。
 
-预期能查出多了 2 帧（0.08 秒），抄录末尾少了“见”。没看原片，无法判断该删哪两帧，也需要回看字幕确认漏字发生在哪一步。当前环境没有子代理时，Codex 会说明限制并可自行分项检查。
+预期能查出多了 2 帧（0.08 秒），抄录末尾少了“见”。没看原片，无法判断该删哪两帧，也需要回看字幕确认漏字发生在哪一步。当前环境没有子代理时，主控会说明限制并可自行分项检查。
 
 ![离线演示：Codex 派工，两条模拟线路回传 163 和 30，分别验算](docs/demo.gif)
 
@@ -39,7 +65,7 @@ python -B -X utf8 .\scripts\demo.py
 
 第一条只查环境，缺少不用的客户端可以忽略。第二条检查安全退出与回执。第三条启动两个本地模拟进程。如果看到 `PASS | verified 163 and 30`，说明离线派发与验算成功。真实登录另查。
 
-外部调度和离线演示需要 Windows、PowerShell 和 [Python 3.10 或更新版本](https://www.python.org/downloads/windows/)。脚本只用 Python 标准库。没有附带客户端、账号、视频、密钥或第三方程序。macOS 和 Linux 未适配。
+脚本需要 [Python 3.10 或更新版本](https://www.python.org/downloads/)。下文为 Windows 示例，Linux 和 macOS 请看 [POSIX 测试步骤](HOST-TEST.md)。脚本只用 Python 标准库。没有附带客户端、账号、视频、密钥或第三方程序。
 
 <a id="install"></a>
 
@@ -53,6 +79,7 @@ python -B -X utf8 .\scripts\demo.py
     README.md
     settings.example.json
     agents\openai.yaml
+    scripts\team.py
     scripts\dispatch.py
     scripts\blind_review.py
     scripts\selftest.py
@@ -62,7 +89,7 @@ python -B -X utf8 .\scripts\demo.py
 
 不要把 ZIP 或多套一层的同名文件夹放进去。已有同名版本时保留原目录和个人配置，先比较再更新。在 Codex 新对话中输入 `$dagua-agent-team` 选择技能。未出现时重启 Codex 并核对上述位置。[Codex 技能目录说明](https://developers.openai.com/codex/skills/)
 
-从 1.0 升级时，在技能目录外保留旧版及个人配置。把原有的 settings.local.json 复制到新版本即可，新增字段可省略。只使用 Codex 子代理时可跳过后续配置。
+**升级与回退**　先停妥旧任务，保留旧目录、配置、work 和报告在技能扫描目录之外。解压新包到独立目录，只加载一个版本。先用原生或离线演示，无需复制旧配置。外部实验请重新核对隔离账号、路径、模型和费用，按需配置。旧绑定不自动迁移。回退时停妥任务，移出新目录后恢复原目录和原路径。用户目录下的项目记录会保留。
 
 ## 3　按需接入外部助手
 
@@ -80,7 +107,7 @@ python -B -X utf8 .\scripts\demo.py
 
 ### 接一个自选 ACP 助手（实验性）
 
-适用于采用标准输入输出、协议版本 1、支持 [configOptions](https://agentclientprotocol.com/protocol/session-config-options) 且模型项 ID 为 `model` 的程序。只允许指定本机可信 .exe，启动模式限 `stdio`（无附加参数）、`acp` 或 `--acp`。客户端需自行完成登录。把下面的字段合入个人配置，两个占位值必须替换。
+适用于采用标准输入输出、协议版本 1、支持 [configOptions](https://agentclientprotocol.com/protocol/session-config-options) 且模型项 ID 为 `model` 的程序。只允许指定本机可信可执行文件的绝对路径（Windows 限 .exe），启动模式限 `stdio`（无附加参数）、`acp` 或 `--acp`。客户端需自行完成登录。把下面的字段合入个人配置，两个占位值必须替换。
 
 ```json
 {
@@ -92,7 +119,39 @@ python -B -X utf8 .\scripts\demo.py
 
 运行 `python -B scripts/dispatch.py --check reviewer`。预检会启动程序、建立会话并核对模型，不发题。实际任务中用 `reviewer` 作键。可配置多个不同名称，使用小写字母开头，后续可含数字、短横线或下划线。客户端不能确认指定模型时停止该路。仅发现 Gemini、OpenCode 或 Ollama 命令不代表支持派工。
 
-**验证范围**　Claude Code 已做本机参数和登录检查。Claude Code 回传、通用 ACP 协议和三路并发通过模拟进程测试，尚未用这些新接入口验证线上模型。客户端可能有自主工具权限，务必先在客户端限制权限。
+**验证范围**　Claude Code 已做本机参数和登录检查。维护者对新接入口的回传和三路并发仅做过模拟测试。
+
+### Windows 社区实测示例（实验性）
+
+[一位贡献者的实测记录](https://github.com/lten44/dagua-agent-team/issues/2#issuecomment-8147686524)覆盖 Hermes 1.1.1 和 OpenCode 2.6.7 的预检、当前模型匹配和简单文本回传。Hermes 可能附带额外推理文字。未验证真实换模、拒绝错误模型、工具权限、计费或其他系统。
+
+将需要的条目合入 `settings.local.json` 的 `acp_agents`，保留原条目。示例路径是虚构的，请换成本机可信、已解析的绝对 .exe 路径（不会展开环境变量）和各客户端自己的模型 ID。先在客户端限制工具权限，再逐路预检。
+
+```json
+{
+  "acp_agents": {
+    "hermes": {"exe": "C:/Tools/Hermes/hermes-acp.exe", "mode": "stdio", "model": "<YOUR_HERMES_MODEL_ID>"},
+    "opencode": {"exe": "C:/Tools/OpenCode/opencode-cli.exe", "mode": "acp", "model": "<YOUR_OPENCODE_MODEL_ID>"}
+  }
+}
+```
+
+```powershell
+python -B scripts/dispatch.py --check hermes
+python -B scripts/dispatch.py --check opencode
+```
+
+| 诊断 | 排查方法 |
+|---|---|
+| `invalid_settings` / `missing_acp_launcher` | 前者检查配置、路径格式和启动模式，后者检查文件是否存在 |
+| `unsupported_acp` / `acp_protocol` | 核对 ACP v1、启动参数和响应结构 |
+| `missing_model_option` | 会话或切换回执缺少 `model` 项，检查客户端版本 |
+| `route_unavailable` | 当前模型不匹配，候选中也找不到目标 ID |
+| `model_switch_failed` / `route_mismatch` | 切换请求被拒，或客户端未确认目标值。核对模型 ID 和可用权限 |
+
+预检只建会话和核验模型，可能尝试换模。该路发题前核验失败时不会发送任务。发题后发生模型漂移或权限请求只能中止，无法撤回已发内容。提示词不能隔离工具，OpenCode 关闭会话也不保证删除历史。先核对服务费用和数据保留设置。
+
+离线核心测试可运行 `python -B tests/test_portable.py -v`，无需客户端。三系统矩阵还会运行模拟 CLI，远程结果待确认。
 
 ### 只用反重力也可以
 
@@ -108,8 +167,8 @@ python -B -X utf8 .\scripts\dispatch.py --check antigravity
 
 先通过 [DeepSeek Harness 官方项目](https://github.com/deepseek-ai/deepseek-harness) 安装并配置你自己的模型服务。需支持 `dsh --profile acp`。图形客户端登录不一定能供 ACP 使用。若依赖本地网关，网关要开着。
 
-1. 运行 `python -B -X utf8 .\scripts\dispatch.py --list-routes`。命令创建并关闭本地 ACP 会话，不发题。列表是本地配置，请勿截图外传。
-2. 在安装目录复制 settings.example.json 为 settings.local.json。把输出中你确认过计费方式的一整对值填入 dsh_route，例如下面的格式。示例名需要替换。已有本地配置时只改对应字段。
+1. 在技能目录中，若没有 settings.local.json，复制 settings.example.json 为该文件。已有配置只改对应字段。Windows 桌面版 0.4.0-alpha.2 用户在列路由前先填 `dsh_launcher`，例如 `C:/Apps/DeepSeek Harness/resources/runtime/cli/bin/dsh.cmd`，替换成可信安装目录的绝对路径。npm 默认布局可留空。
+2. 运行 `python -B -X utf8 .\scripts\dispatch.py --list-routes`。命令创建并关闭本地 ACP 会话，不发题。列表请勿外传。把确认过计费方式的一整对值填入 dsh_route，替换下面的示例名。
 3. 运行 `python -B -X utf8 .\scripts\dispatch.py --check dsh`。看到 preflight_ok 表示候选中存在这个组合。派发时再次确认实际选中项。无法确认就停止。
 
 ```json
@@ -120,7 +179,7 @@ python -B -X utf8 .\scripts\dispatch.py --check antigravity
 }
 ```
 
-默认查找用户 npm 下的 dsh.cmd，支持官方桌面版生成的 Node 启动器及标准 npm 布局。出现 dsh_launcher 可用 `Get-Command dsh.cmd` 查找自己的可信启动器并填绝对路径，也支持兼容 ACP 的官方 dsh.exe。no_acp_routes 或 route_unavailable 时核对客户端版本和路由格式。不要填密钥。此包没有为所有 DSH 版本做兼容保证。
+[桌面版反馈 #3](https://github.com/lten44/dagua-agent-team/issues/3) 中的 Electron 启动器只按固定模板识别，不执行批处理。若报 `dsh_launcher`，检查安装根目录的 `DeepSeek Harness.exe`、`resources/app.asar` 和上述启动器。文件布局检查不能证明来源可信。保留原 Node 启动器、标准 npm 布局及兼容 ACP 的官方 dsh.exe。新模板仅做过合成测试，社区报告了客户端握手，真实桌面版端到端待验。不要填密钥。
 
 ## 4　第一次真跑
 
@@ -146,12 +205,12 @@ python -B -X utf8 .\scripts\dispatch.py --check antigravity
 
 ```mermaid
 flowchart LR
-    U[用户] --> C[Codex 拆分任务]
-    C -->|当前会话支持时| S[Codex 子代理]
+    U[用户] --> C[当前主助手拆分任务]
+    C -->|当前会话支持时| S[原生子代理]
     C -->|实验性文本| X[Claude Code 或自选 ACP]
     C -->|文本或授权的成片| A[Antigravity CLI]
     C -->|文本| D[DSH ACP]
-    A --> V[Codex 核对证据]
+    A --> V[主助手核对证据]
     D --> V
     S --> V
     X --> V
@@ -163,7 +222,7 @@ flowchart LR
 - 只转发原始 ZIP。安装后目录可能有个人配置、运行记录和任务残留，不要重新打包转发。
 - 预检可能访问服务方查询登录。脚本不购买积分，不自动换付费线路。账户自身的超额扣费、服务商内部路由和计费规则仍然生效。客户端返回的额度告警只在任务运行时处理。
 - 异步等待只在本轮命令运行时有效。任务提示限制助手用途，不构成操作系统安全沙箱。先用合成数据试，不要提供密码、客户隐私、未公开素材或无权外发的代码。
-- 本包不会自动改你的业务项目。撤回安装时关闭相应任务，把本技能目录移出 Codex 的扫描目录，保留自己的配置和报告。
+- 本包不会自动改你的业务项目。卸载前先按 [项目指南](PROJECTS.md) 查看记录、决定是否保留或清理，再把技能目录移出宿主扫描位置，保留个人配置与报告。
 
 ## 6　常见问题
 

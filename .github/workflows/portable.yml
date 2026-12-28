@@ -1,0 +1,24 @@
+name: Portable offline core
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  protocol:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Hosted arm64 capacity cancelled the previous Mac job before checkout.
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -B tests/test_portable.py -v
+      # test_host runs the CLI demo for both hermes and studio-lead.
+      - run: python -B tests/test_host.py -v
+      - run: python -B tests/test_sessions.py -v
+      - run: python -B tests/test_projects.py -v

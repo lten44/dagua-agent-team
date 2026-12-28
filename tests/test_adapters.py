@@ -1,6 +1,7 @@
 """Offline, credential-free checks for the 1.1 transports."""
 from pathlib import Path
 import json
+import io
 import subprocess as sp
 import sys
 import tempfile
@@ -57,6 +58,33 @@ def cmd(kind):
 
 
 class Adapters(unittest.TestCase):
+    def test_custom_cli_with_simulated_process(self):
+        # Real CLI parser, settings, stdin, subprocess and JSONL. Substitute only the launcher.
+        with tempfile.TemporaryDirectory() as tmp, patch.object(d, "CONFIG", Path(tmp)/"settings.local.json"):
+            exe = Path(tmp)/"fake.exe"
+            cfg = {"acp_agents": {"reviewer": {"exe": str(exe), "mode": "stdio", "model": "chosen"}}}
+            d.CONFIG.write_text(json.dumps(cfg), encoding="utf8")
+            with patch.object(sys, "argv", ["dispatch.py", "--check", "reviewer"]), \
+                    patch.object(sys, "stdout", io.StringIO()) as output:
+                self.assertEqual(d.main(), 1)
+                self.assertEqual(json.loads(output.getvalue())["code"], "missing_acp_launcher")
+            exe.touch()
+            real_process = d.process
+            for mode, flags, expected in [("ok", ["--check", "reviewer"], "preflight_ok"),
+                                          ("ok", [], "received"), ("wrong", [], "failed")]:
+                def simulate(agent, command, env, cwd, timeout):
+                    self.assertEqual(command, [exe])
+                    return real_process(agent, *cmd(mode), cwd, timeout)
+                stdin = io.TextIOWrapper(io.BytesIO(b'{"reviewer":"17+26"}'))
+                with stdin, patch.object(d, "process", simulate), patch.object(sys, "stdin", stdin), \
+                        patch.object(sys, "argv", ["dispatch.py", *flags]), patch.object(sys, "stdout", io.StringIO()) as output:
+                    self.assertEqual(d.main(), int(expected=="failed"))
+                    rows = [json.loads(line) for line in output.getvalue().splitlines()]
+                    self.assertEqual(rows[-1]["event"], expected)
+                    self.assertEqual(sum(row["event"]=="sent" for row in rows), int(expected=="received"))
+                    if expected=="failed":
+                        self.assertEqual(rows[-1]["code"], "route_mismatch")
+
     def test_upgrade_and_first_install(self):
         with tempfile.TemporaryDirectory() as tmp,patch.object(d,"CONFIG",Path(tmp)/"settings.local.json"):
             doctor.initialize('{"dsh_route":["legacy","demo"]}')
@@ -113,4 +141,5 @@ class Adapters(unittest.TestCase):
 
 
 if __name__=="__main__":
-    sys.exit(worker(sys.argv[1]) if len(sys.argv)==2 else unittest.main())
+    modes={"claude","claude-error","wrong","mixed","drift","ok","reviewer"}
+    sys.exit(worker(sys.argv[1]) if len(sys.argv)==2 and sys.argv[1] in modes else unittest.main())

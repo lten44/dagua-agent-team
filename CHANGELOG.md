@@ -1,3 +1,11 @@
+# 1.2.0-beta.1
+
+- 优先当前宿主原生委派，提供离线两轮体验。可选项目索引支持查记录、本地停止、归档、恢复与清理预览。旧的一次性入口保留。
+- 外部和混合仍为隔离账号实验。仅自选 ACP 可尝试显式绑定续聊。Windows 内置线路保留独立校验。Linux / macOS 仅试用通用 ACP 文本与离线模拟。
+- 默认只记项目元数据，真实全文逐轮选择。退出不删除。客户端历史、费用及记忆由相应服务管理，未完成真实端到端验收。升级前请读 [使用说明](README.md)。
+
+Native-first onboarding and a two-round offline tour. Optional project records, local stop, archive, reopen and cleanup preview coexist with legacy commands. External and mixed modes require isolated test accounts. Only custom ACP workers can attempt continuation. Built-in adapters require Windows. Project metadata is the default. Real transcripts are opt-in per round. Exit keeps records. Live client history, memory and billing remain unverified. See [upgrade guidance](README.en.md).
+
 # 1.1.0-beta.1
 
 沿用 Codex 项目约定和既有技能。可只用原生子代理，或组合外部助手。新增离线发现、首次配置保护、实验性 Claude Code 和 ACP 文本接入。保留旧版路由、额度告警和反重力审片流程。

@@ -1,17 +1,22 @@
-"""Build a clean Windows archive from an explicit list. No Git history or local config."""
+"""Build a clean archive from an explicit list. No Git history or local config."""
 import hashlib
 import json
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "Dagua-Agent-Team-1.1.0-beta.1-Windows.zip"
+RELEASE = "Dagua-Agent-Team-v1.2.0-beta.1.zip"
 FILES = (
+    "scripts/team.py", "tests/test_projects.py", "PROJECTS.md",
+    "scripts/session_store.py", "tests/test_sessions.py", "SESSIONS.md",
+    "HOST-TEST.md", "tests/test_host.py",
+    "tests/test_dsh_desktop.py",
     "README.md", "README.en.md", "LICENSE", "SECURITY.md", "CONTRIBUTING.md",
     "CHANGELOG.md", "SKILL.md", "settings.example.json", "agents/openai.yaml",
     "docs/demo.gif", "scripts/dispatch.py", "scripts/blind_review.py",
     "scripts/doctor.py", "scripts/demo.py", "scripts/selftest.py",
     "scripts/package_release.py", "tests/test_team.py", "tests/test_adapters.py",
+    "tests/test_portable.py", ".github/workflows/portable.yml",
     ".github/workflows/test.yml", ".gitignore", ".gitattributes",
 )
 
@@ -28,7 +33,14 @@ def package(root, target):
     target.parent.mkdir(exist_ok=True, parents=True)
     with ZipFile(target, "x", compression=ZIP_DEFLATED) as archive:
         for name in FILES:
-            archive.writestr("dagua-agent-team/" + name, (root / name).read_bytes())
+            # Fixed ZIP metadata keeps rebuilds independent of clock and host OS.
+            entry = ZipInfo("dagua-agent-team/" + name)
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            data = (root / name).read_bytes()
+            if name != "docs/demo.gif":  # All other allowlisted files are LF text.
+                data = data.replace(b"\r\n", b"\n")
+            archive.writestr(entry, data, compress_type=ZIP_DEFLATED)
     with ZipFile(target) as archive:
         if archive.testzip() or len(archive.namelist()) != len(FILES):
             raise ValueError("Archive verification failed")
