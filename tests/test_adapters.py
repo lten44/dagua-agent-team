@@ -141,4 +141,5 @@ class Adapters(unittest.TestCase):
 
 
 if __name__=="__main__":
-    sys.exit(worker(sys.argv[1]) if len(sys.argv)==2 else unittest.main())
+    modes={"claude","claude-error","wrong","mixed","drift","ok","reviewer"}
+    sys.exit(worker(sys.argv[1]) if len(sys.argv)==2 and sys.argv[1] in modes else unittest.main())

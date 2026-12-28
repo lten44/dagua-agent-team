@@ -2,19 +2,27 @@
 
 ## Quick start · Paste this after loading the skill
 
-> Show me dagua-agent-team. Run one offline demo and verify both replies. No sign-in, configuration changes or live workers.
+> Open dagua-agent-team. Check the current session for native delegation first. Explain native, external and mixed collaboration and who owns the records. Do not launch external clients.
 
-Expect 163 and 30, positive local overlap and PASS. The demo uses no external worker credits. Your host chat may still cost money. Hermes hosting remains unverified. Before live use, approve the workers, shared data, tool permissions and cost limits. The coordinator reports each outcome, flags quota problems immediately and never switches routes automatically.
+Native delegation (for example, Codex subagents or Hermes delegate_task) requires no external installation. The host checks its own tools. An unknown native status in doctor.py does not mean unavailable. Use native workers for authorized source inspection. External text workers get approved text only and may not open files, inspect media or use tools.
 
-[简体中文](README.md) · **Generic ACP preview 4** · [Test guide (Chinese)](HOST-TEST.md) · [MIT](LICENSE)
+**Offline project tour** — run `python -B scripts/team.py tour` to see two simulated rounds (163 / 30 then 164 / 31), archive and cleanup preview. No real model, login or deletion. The original one-shot demo remains available via scripts/demo.py.
 
-**Custom ACP only.** Try `python -B scripts/dispatch.py --host lead --allow reviewer --probe reviewer` for initialize only. This starts the client without requesting a session or verifying a model. Full --check can leave empty sessions. Normal tasks still use temporary directories. Use --keep-session on an approved text job and --resume reviewer=LOCAL_KEY on the next job with the same host and approved worker. Each worker requires its own key. Unsupported or unverified restoration stops without a new session. Test offline with `python -B tests/test_sessions.py -v`.
+From the skill folder, use `python -B scripts/team.py init soda` then `python -B scripts/team.py run soda --host lead --allow reviewer --keep-session` with approved JSON on stdin. For a follow-up use --continue-from RUN_ID instead of --keep-session. Only custom ACP workers can be bound. The legacy dispatch.py interface stays separate. Mixed teams keep native history in the host.
+
+Project metadata, IDs and workspaces live under ~/.dagua-agent-team/projects. Real text is saved only with --save-text. Keep this private. Use status soda, stop soda RUN_ID, exit soda (preview), archive soda or reopen soda. A local stop cannot guarantee remote cancellation or refunds. After archiving, clean soda previews the scope. Only after explicit approval and backup, clean soda --apply PREVIEW_TOKEN permanently removes the listed local metadata and empty directories. No external database, history, account or memory is managed. [Detailed guide in Chinese](PROJECTS.md).
+
+Expect 163 and 30, positive local overlap and PASS. The demo uses no external worker credits. Your host chat may still cost money. The current preview still needs live client testing. Before live use, approve the workers, shared data, tool permissions and cost limits. The coordinator reports each outcome, flags quota problems immediately and never switches routes automatically.
+
+[简体中文](README.md) · **Project preview 5** · [Test guide (Chinese)](HOST-TEST.md) · [MIT](LICENSE)
+
+**Legacy CLI, custom ACP only.** Try `python -B scripts/dispatch.py --host lead --allow reviewer --probe reviewer` for initialize only. This starts the client without requesting a session or verifying a model. Full --check can leave empty sessions. Normal tasks still use temporary directories. Use --keep-session on an approved text job and --resume reviewer=LOCAL_KEY on the next job with the same host and approved worker. Each worker requires its own key. Unsupported or unverified restoration stops without a new session. Test offline with `python -B tests/test_sessions.py -v`.
 
 Keep the key and work/sessions directory private. Each binding.json contains the client session ID, worker, scope digest, version and status. No transcript is stored by this feature. Only --show-session-id explicitly exposes the ID in tracked output. Resume only ready bindings. Never retry pending tasks or force a busy lock. Check client history separately before retiring a local workspace. Closing a connection does not erase client history. [ACP session lifecycle](https://agentclientprotocol.com/protocol/v1/session-setup) · [Local lifecycle guide (Chinese)](SESSIONS.md).
 
 Linux and macOS are experimental. The prior preview passed mocked CLI tests on Ubuntu and macOS Intel. Live integrations remain unverified. Try python3 -B scripts/demo.py. Only generic ACP text workers are enabled on POSIX. Use an absolute path to a trusted executable with execute permission in acp_agents, e.g. /opt/tools/reviewer. The host supplies identity and approved names automatically. Manual preflight after approval: `python3 -B scripts/dispatch.py --host lead --allow reviewer --check reviewer`. Built-in adapters and external video review require Windows. Native delegation depends on your host.
 
-Load the skill in your chosen coordinator's session. Hermes hosting is unverified. The examples below show Codex and legacy commands. For this preview use --host with one explicit --allow per approved worker. Try python -B scripts/demo.py --host hermes offline first.
+Load the skill in your chosen coordinator's session. Community tests covered some older Hermes workflows. The examples below show Codex and legacy commands. For this preview use --host with one explicit --allow per approved worker. Try python -B scripts/demo.py --host hermes offline first.
 
 **Keep your Codex workflow and add teammates when you need them.**
 

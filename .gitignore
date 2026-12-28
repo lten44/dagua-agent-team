@@ -5,6 +5,7 @@ __pycache__/
 settings.local.*
 agy.path
 work/
+.dagua-agent-team/
 dist/
 *.log
 *.zip

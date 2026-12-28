@@ -15,7 +15,7 @@ import dispatch as d
 
 def execute(args):
     result = sp.run(args, capture_output=True, stdin=sp.DEVNULL, timeout=600,
-                    creationflags=sp.CREATE_NO_WINDOW)
+                    creationflags=sp.CREATE_NO_WINDOW if sys.platform=="win32" else 0)
     if result.returncode:
         raise d.Stop(args[0] + "_failed")
     return result.stdout

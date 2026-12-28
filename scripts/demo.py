@@ -6,12 +6,15 @@ import os
 from pathlib import Path
 import sys
 import time
+import secrets
 from unittest.mock import patch
 
 import dispatch as d
 
 
 def worker(agent):
+    sid="demo"
+    resumed=False
     def reply(**obj):
         print(json.dumps(obj), flush=True)
 
@@ -26,17 +29,26 @@ def worker(agent):
         method = msg["method"]
         result = {}
         if method == "initialize":
-            result = {"protocolVersion":1, "agentCapabilities":{"sessionCapabilities":{"close":{}}}}
+            result = {"protocolVersion":1, "agentCapabilities":{"sessionCapabilities":{"close":{},"resume":{}}}}
         elif method == "session/new":
-            result = {"sessionId":"demo","configOptions":[
+            if agent.startswith("mock-"):
+                sid=agent+"-"+secrets.token_hex(8)
+            result = {"sessionId":sid,"configOptions":[
                 {"id":"model","currentValue":'["offline","sample"]' if agent==d.DSH else "sample"}]}
+        elif method == "session/resume":
+            sid=msg["params"]["sessionId"]
+            if not sid.startswith(agent+"-"):
+                return 1
+            resumed=True
+            result={"sessionId":sid,"configOptions":[{"id":"model","currentValue":"sample"}]}
         elif method == "session/prompt":
             frames = agent=="mock-frames"
-            if ("25 fps" if frames else "4,11,19,8") not in msg["params"]["prompt"][0]["text"]:
+            expected="Add one" if resumed else ("25 fps" if frames else "4,11,19,8")
+            if expected not in msg["params"]["prompt"][0]["text"] or msg["params"]["sessionId"]!=sid:
                 return 1
             time.sleep(.45 if frames else .25)
-            reply(method="session/update", params={"sessionId":"demo","update":{
-                "sessionUpdate":"agent_message_chunk","content":{"text":"163" if frames else "30"}}})
+            reply(method="session/update", params={"sessionId":sid,"update":{
+                "sessionUpdate":"agent_message_chunk","content":{"text":str((163 if frames else 30)+int(resumed))}}})
             result = {"stopReason":"end_turn"}
         reply(id=msg["id"],result=result)
         if method == "session/close":
