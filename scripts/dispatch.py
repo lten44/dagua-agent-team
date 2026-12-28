@@ -431,6 +431,7 @@ def run(agent, task, timeout, gate, listing=False):
     cwd = None
     try:
         cmd,env,selected = prepare_agent(agent,listing)
+        env = dict(os.environ if env is None else env, DAGUA_TEAM_WORKER="1")
         if task is None and agent in (AGY,CLAUDE):
             emit(agent,"preflight_ok")
             return True
@@ -487,16 +488,33 @@ def main():
     mode.add_argument("--list-routes",action="store_true")
     mode.add_argument("--check",nargs="?",const="both",help="One worker name. Default checks antigravity and dsh only.")
     parser.add_argument("--timeout",type=int,default=180)
+    parser.add_argument("--host", help="current coordinator ID, not a launcher")
+    parser.add_argument("--host-alias", action="append", default=[])
+    parser.add_argument("--allow", action="append", default=[], help="one approved worker per flag")
     args=parser.parse_args()
     if os.name!="nt":
         parser.error("Windows only")
+    if os.environ.get("DAGUA_TEAM_WORKER"):
+        parser.error("nested_dispatch_denied")
+    guarded = args.host is not None or args.allow or args.host_alias
+    if guarded:
+        if not args.host or not args.allow or not all(
+                re.fullmatch(r"[a-z][a-z0-9_-]{0,30}", name)
+                for name in [args.host, *args.host_alias, *args.allow]):
+            parser.error("require lowercase --host and explicit --allow workers")
+        if {args.host, *args.host_alias}.intersection(args.allow):
+            parser.error("self_dispatch_denied")
     if not 10<=args.timeout<=3600:
         parser.error("timeout must be 10..3600")
     try:
         known=set(BUILTINS)|set(settings().get("acp_agents",{}))
     except Stop:
         parser.error("invalid_settings")
+    if guarded and not set(args.allow) <= known:
+        parser.error("unknown worker")
     if args.list_routes:
+        if guarded and set(args.allow)!={DSH}:
+            parser.error("worker_not_authorized")
         return 0 if run(DSH,None,args.timeout,threading.Barrier(1),True) else 1
     if args.check is not None:
         if args.check not in known|{"both"}:
@@ -510,6 +528,8 @@ def main():
         if not isinstance(jobs,dict) or not jobs or set(jobs)-known or not all(
                 isinstance(v,str) and v.strip() for v in jobs.values()):
             parser.error("use known external worker names with nonempty text")
+    if guarded and set(jobs)!=set(args.allow):
+        parser.error("worker_not_authorized")
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         gate=threading.Barrier(len(jobs))
         futures=[pool.submit(run,k,v,args.timeout,gate) for k,v in jobs.items()]

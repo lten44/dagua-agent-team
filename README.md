@@ -1,6 +1,8 @@
 # Dagua Agent Team
 
-[English](README.en.md) · **1.1.0-beta.1** · [下载 Windows 试用包](https://github.com/lten44/dagua-agent-team/releases/tag/v1.1.0-beta.1) · [MIT](LICENSE)
+[English](README.en.md) · **Windows 主控自选预览 1** · [先读测试说明](HOST-TEST.md) · [MIT](LICENSE)
+
+在自己选定的主助手会话加载技能。下文以 Codex 和旧版兼容命令为例。新测试请按上方说明显式指定主控和获准助手。Hermes 主控尚待实机验证。
 
 **在你已经用惯的 Codex 里，给自己加几个助手。**
 

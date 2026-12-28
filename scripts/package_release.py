@@ -5,8 +5,9 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "Dagua-Agent-Team-1.1.0-beta.1-Windows.zip"
+RELEASE = "Dagua-Agent-Team-host-preview1-Windows.zip"
 FILES = (
+    "HOST-TEST.md", "tests/test_host.py",
     "README.md", "README.en.md", "LICENSE", "SECURITY.md", "CONTRIBUTING.md",
     "CHANGELOG.md", "SKILL.md", "settings.example.json", "agents/openai.yaml",
     "docs/demo.gif", "scripts/dispatch.py", "scripts/blind_review.py",

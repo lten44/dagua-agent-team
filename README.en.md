@@ -1,6 +1,8 @@
 # Dagua Agent Team
 
-[简体中文](README.md) · **1.1.0-beta.1** · [Windows download](https://github.com/lten44/dagua-agent-team/releases/tag/v1.1.0-beta.1) · [MIT](LICENSE)
+[简体中文](README.md) · **Windows host preview 1** · [Test guide (Chinese)](HOST-TEST.md) · [MIT](LICENSE)
+
+Load the skill in your chosen coordinator's session. Hermes hosting is unverified. The examples below show Codex and legacy commands. For this preview use --host with one explicit --allow per approved worker. Try python -B scripts/demo.py --host hermes offline first.
 
 **Keep your Codex workflow and add teammates when you need them.**
 

@@ -1,10 +1,10 @@
 """Exercise the real dispatcher with two simulated local sub-processes."""
-import concurrent.futures
+import argparse
+import io
 import json
 import os
 from pathlib import Path
 import sys
-import threading
 import time
 from unittest.mock import patch
 
@@ -45,37 +45,45 @@ def main():
     if sys.platform != "win32":
         print("Windows required")
         return 2
-    print("OFFLINE DEMO | simulated agents, no accounts or quota")
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--host",default="codex")
+    host=parser.parse_args().host
+    print("OFFLINE DEMO | simulated host and workers, no accounts or quota",host)
     jobs = {d.AGY:"Frames in 6 seconds + 13 frames at 25 fps?",
             d.DSH:"Sum the items strictly above 8 in 4,11,19,8."}
     results, times = {}, {}
-    gate = threading.Barrier(2)
 
     def launch(agent):
         return [sys.executable, "-B", str(Path(__file__).resolve()), agent], os.environ.copy()
-
-    def observe(agent, event, **data):
-        with d.LOCK:
-            times[agent,event] = time.monotonic()
-            if event == "received":
-                results[agent] = data["answer"]
-            print(f"{agent:13} {event:10}",data.get("answer",data.get("code","")),flush=True)
 
     for agent, task in jobs.items():
         print(f"{agent:13} {task}")
     with patch.object(d,"check_agy",lambda: launch(d.AGY)), \
          patch.object(d,"check_dsh",lambda: launch(d.DSH)), \
          patch.object(d,"route",lambda: ["offline","sample"]), \
-         patch.object(d,"emit",observe), \
-         concurrent.futures.ThreadPoolExecutor(2) as pool:
-        runs = [pool.submit(d.run,a,q,15,gate) for a,q in jobs.items()]
-        done = [f.result() for f in runs]
+         patch.object(d,"settings",return_value={}), \
+         patch.object(sys,"argv",["dispatch.py","--host",host,"--allow",d.AGY,"--allow",d.DSH,"--timeout","15"]), \
+         patch.object(sys,"stdin",io.TextIOWrapper(io.BytesIO(json.dumps(jobs).encode()))), \
+         patch.object(sys,"stdout",io.StringIO()) as output:
+        status=d.main()
+    for line in output.getvalue().splitlines():
+        row=json.loads(line)
+        row.pop("route", None)
+        row.pop("route_verified", None)
+        print(json.dumps(dict(row, simulated=True, host=host)))
+        agent,event=row["agent"],row["event"]
+        times[agent,event]=row["seconds"]
+        if event=="received":
+            results[agent]=row["answer"]
     expected = {d.AGY:str(6*25+13),d.DSH:str(sum(i for i in (4,11,19,8) if i>8))}
-    if not all(done) or results != expected:
+    if status or results != expected:
         print("FAIL | missing or unexpected reply")
         return 1
     overlap = min(times[a,"received"] for a in jobs) - max(times[a,"sent"] for a in jobs)
     print(f"Local request overlap: {max(0,overlap):.3f}s")
+    if overlap<=0:
+        print("FAIL | concurrency not observed")
+        return 1
     print("PASS | verified 163 and 30")
     return 0
 
