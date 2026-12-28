@@ -1,5 +1,11 @@
 # Dagua Agent Team
 
+## Quick start · Paste this after loading the skill
+
+> Walk me through dagua-agent-team. Explain when to collaborate, who coordinates and how to select workers. Run only one offline demo in the skill directory. Collect both simulated replies and independently verify them. Do not sign in, change settings or call live workers. If blocked, explain why.
+
+Expect 163 and 30, positive local overlap and PASS. The demo uses no external worker credits. Your host chat may still cost money. Hermes hosting remains unverified. Before live use, approve the workers, shared data, tool permissions and cost limits. The coordinator reports each outcome, flags quota problems immediately and never switches routes automatically.
+
 [简体中文](README.md) · **Windows host preview 1** · [Test guide (Chinese)](HOST-TEST.md) · [MIT](LICENSE)
 
 Load the skill in your chosen coordinator's session. Hermes hosting is unverified. The examples below show Codex and legacy commands. For this preview use --host with one explicit --allow per approved worker. Try python -B scripts/demo.py --host hermes offline first.
