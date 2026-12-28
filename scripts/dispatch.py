@@ -20,6 +20,9 @@ HERE = Path(__file__).resolve().parent
 CONFIG = HERE.parent / "settings.local.json"
 AGY = "antigravity"
 DSH = "dsh"
+CLAUDE = "claude"
+BUILTINS = (AGY, DSH, CLAUDE)
+ACP_MODES = {"stdio": [], "acp": ["acp"], "--acp": ["--acp"]}
 LOCK = threading.Lock()
 START = time.monotonic()
 RULE = ("Answer only the text task below. Use no tools, files, commands, browsing, "
@@ -48,18 +51,36 @@ def classify(detail):
     return next((key for key, pattern in rules if re.search(pattern, detail, re.I)), "remote_error")
 
 
+def validate_settings(value):
+    if not isinstance(value,dict) or set(value)-{"agy_exe","dsh_launcher","dsh_route","claude_exe","claude_model","acp_agents"}:
+        raise ValueError
+    for key in ("agy_exe", "dsh_launcher", "claude_exe"):
+        path = value.get(key, "")
+        if not isinstance(path, str) or (path and not Path(path).is_absolute()):
+            raise ValueError
+        if key=="claude_exe" and path and Path(path).name.lower()!="claude.exe":
+            raise ValueError
+    model=value.get("claude_model","")
+    if not isinstance(model,str) or (model and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}",model)):
+        raise ValueError
+    agents=value.get("acp_agents",{})
+    if not isinstance(agents,dict) or len(agents)>12:
+        raise ValueError
+    for name,spec in agents.items():
+        if (name in (*BUILTINS,"both","codex") or not re.fullmatch(r"[a-z][a-z0-9_-]{0,30}",name)
+                or not isinstance(spec,dict) or set(spec)!={"exe","mode","model"}
+                or not all(isinstance(v,str) and v.strip() for v in spec.values())
+                or not Path(spec["exe"]).is_absolute() or Path(spec["exe"]).suffix.lower()!=".exe"
+                or spec["mode"] not in ACP_MODES):
+            raise ValueError
+    return value
+
+
 def settings():
     if not CONFIG.exists():
         return {}
     try:
-        value=json.loads(CONFIG.read_text(encoding="utf-8-sig"))
-        if not isinstance(value,dict) or set(value)-{"agy_exe","dsh_launcher","dsh_route"}:
-            raise ValueError
-        for key in ("agy_exe", "dsh_launcher"):
-            path = value.get(key, "")
-            if not isinstance(path, str) or (path and not Path(path).is_absolute()):
-                raise ValueError
-        return value
+        return validate_settings(json.loads(CONFIG.read_text(encoding="utf-8-sig"),object_pairs_hook=unique_jobs))
     except (ValueError,OSError) as exc:
         raise Stop("invalid_settings") from exc
 
@@ -119,6 +140,66 @@ def check_dsh():
             raise Stop("node_missing")
         return [node,standard,"--profile","acp"],env
     raise Stop("dsh_launcher")
+
+
+def claude_path(cfg):
+    if cfg.get("claude_exe"):
+        return Path(cfg["claude_exe"])
+    native=Path.home()/".local/bin/claude.exe"
+    binary=Path("node_modules/@anthropic-ai/claude-code/bin/claude.exe")
+    npm=Path(os.environ["APPDATA"])/"npm"/binary
+    shim=shutil.which("claude.cmd")
+    candidates=[native,npm,Path(shutil.which("claude.exe") or ".")]
+    if shim:
+        candidates.append(Path(shim).parent/binary)
+    return next((p for p in candidates if p.is_absolute() and p.is_file()),Path("."))
+
+
+def check_claude():
+    cfg=settings()
+    exe=claude_path(cfg)
+    if not exe.is_absolute() or exe.name.lower()!="claude.exe" or not exe.is_file():
+        raise Stop("missing_claude")
+    if not cfg.get("claude_model"):
+        raise Stop("set_claude_model")
+    env=os.environ.copy()
+    opts=dict(**options(env),cwd=HERE,timeout=20,stdin=sp.DEVNULL)
+    help_result=sp.run([exe,"--help"],**opts)
+    flags=["--safe-mode","--disable-slash-commands","--no-session-persistence","--strict-mcp-config"]
+    if help_result.returncode or not all(s.encode() in help_result.stdout for s in flags+["--tools","--permission-mode","dontAsk"]):
+        raise Stop("unsupported_claude")
+    login=sp.run([exe,"auth","status","--json"],**opts)
+    try:
+        ok=not login.returncode and json.loads(login.stdout).get("loggedIn") is True
+    except (ValueError,AttributeError):
+        ok=False
+    if not ok:
+        raise Stop("auth")
+    return [exe,"--print","--output-format","json","--model",cfg["claude_model"],
+            *flags,"--tools","","--permission-mode","dontAsk"],env
+
+
+def claude(cmd,env,cwd,task,timeout):
+    with sp.Popen(cmd,stdin=sp.PIPE,cwd=cwd,**options(env)) as p:
+        emit(CLAUDE,"sent")
+        try:
+            out,err=p.communicate((RULE+task).encode("utf8"),timeout=timeout)
+        except sp.TimeoutExpired:
+            p.kill()
+            p.communicate()
+            raise
+    try:
+        result=json.loads(out)
+    except ValueError:
+        raise Stop(classify((err+out).decode(errors="replace")))
+    if (p.returncode or not isinstance(result,dict) or result.get("type")!="result"
+            or result.get("subtype")!="success" or result.get("is_error") is not False):
+        raise Stop(classify(str(result)+err.decode(errors="replace")))
+    if result.get("permission_denials"):
+        raise Stop("permission_requested")
+    if not isinstance(result.get("result"),str):
+        raise Stop("incomplete")
+    return result["result"]
 
 
 def options(env):
@@ -205,7 +286,7 @@ def agy(send, receive, p, task, cwd):
             raise Stop(classify(str(m)))
 
 
-def acp(send, receive, p, task, cwd, selected):
+def acp(send, receive, p, task, cwd, selected, agent=DSH):
     seq = 0
     chunks = []
     def rpc(method, **args):
@@ -218,21 +299,31 @@ def acp(send, receive, p, task, cwd, selected):
                 if "id" in m:
                     send(dict(jsonrpc="2.0",id=m["id"],result={"outcome":{"outcome":"cancelled"}}))
                     raise Stop("permission_requested")
-                u = m.get("params",{}).get("update",{})
-                if u.get("sessionUpdate")=="agent_message_chunk":
+                params=m.get("params",{})
+                u=params.get("update",{})
+                if m["method"]!="session/update":
+                    continue
+                if method=="session/prompt" and params.get("sessionId",args["sessionId"] if agent==DSH else None)!=args["sessionId"]:
+                    raise Stop("session_mismatch")
+                if method=="session/prompt" and u.get("sessionUpdate")=="config_option_update":
+                    if not correct(model(u).get("currentValue")):
+                        raise Stop("route_mismatch")
+                if method=="session/prompt" and u.get("sessionUpdate")=="agent_message_chunk":
                     chunks.append(u["content"]["text"])
-                if u.get("sessionUpdate")=="tool_call":
+                if u.get("sessionUpdate") in ("tool_call","tool_call_update"):
                     raise Stop("unexpected_tool")
             elif m.get("id")==seq:
                 if "error" in m:
                     raise Stop(classify(str(m["error"])))
                 return m["result"]
 
-    rpc("initialize",protocolVersion=1,clientCapabilities={})
+    hello=rpc("initialize",protocolVersion=1,clientCapabilities={})
+    if agent!=DSH and hello.get("protocolVersion")!=1:
+        raise Stop("unsupported_acp")
     state = rpc("session/new",cwd=str(cwd),mcpServers=[])
     sid = state["sessionId"]
     def model(obj):
-        return next((o for o in obj["configOptions"] if o["id"]=="model"),{})
+        return next((o for o in obj.get("configOptions",[]) if o["id"]=="model"),{})
     def choices(x):
         if isinstance(x, list):
             for v in x:
@@ -243,12 +334,14 @@ def acp(send, receive, p, task, cwd, selected):
             for v in x.values():
                 yield from choices(v)
     def correct(v):
+        if agent!=DSH:
+            return v==selected
         try:
             return isinstance(v,str) and json.loads(v)==selected
         except ValueError:
             return False
     opt = model(state)
-    if task is None:
+    if task is None and agent==DSH:
         pairs=[]
         for value in [opt.get("currentValue"),*choices(opt)]:
             try:
@@ -272,12 +365,18 @@ def acp(send, receive, p, task, cwd, selected):
         changed = rpc("session/set_config_option",sessionId=sid,configId="model",value=choice)
         if not correct(model(changed).get("currentValue")):
             raise Stop("route_mismatch")
-    emit(DSH,"sent",route_verified=True)
+    close_supported=agent==DSH or hello.get("agentCapabilities",{}).get("sessionCapabilities",{}).get("close") is not None
+    if task is None:
+        if close_supported:
+            rpc("session/close",sessionId=sid)
+        return ""
+    emit(agent,"sent",route_verified=True)
     res = rpc("session/prompt",sessionId=sid,prompt=[dict(type="text",text=RULE+task)])
     if res.get("stopReason")!="end_turn":
         raise Stop("incomplete")
     reply = "".join(chunks)
-    rpc("session/close",sessionId=sid)
+    if close_supported:
+        rpc("session/close",sessionId=sid)
     return reply
 
 
@@ -291,12 +390,27 @@ def failure(agent, code):
     return False
 
 
+def prepare_agent(agent,listing):
+    if agent==AGY:
+        return *check_agy(),None
+    if agent==CLAUDE:
+        return *check_claude(),None
+    if agent==DSH:
+        return *check_dsh(),None if listing else route()
+    spec=settings().get("acp_agents",{}).get(agent)
+    if not spec:
+        raise Stop("unknown_agent")
+    exe=Path(spec["exe"])
+    if not exe.is_file():
+        raise Stop("missing_acp_launcher")
+    return [exe,*ACP_MODES[spec["mode"]]],os.environ.copy(),spec["model"]
+
+
 def run(agent, task, timeout, gate, listing=False):
     cwd = None
     try:
-        cmd,env = check_agy() if agent==AGY else check_dsh()
-        selected = route() if agent==DSH and not listing else None
-        if task is None and agent==AGY:
+        cmd,env,selected = prepare_agent(agent,listing)
+        if task is None and agent in (AGY,CLAUDE):
             emit(agent,"preflight_ok")
             return True
         (HERE.parent/"work").mkdir(exist_ok=True)
@@ -306,18 +420,21 @@ def run(agent, task, timeout, gate, listing=False):
                 gate.wait(timeout=45)
             except threading.BrokenBarrierError:
                 emit(agent,"peer_unavailable")
-        with process(agent,cmd,env,cwd,timeout) as io:
-            if agent==AGY:
-                answer=agy(*io,task,cwd).strip()
-            else:
-                answer=acp(*io,task,cwd,selected).strip()
-                if task is None:
-                    emit(agent,"preflight_ok")
-                    return True
-            if not answer:
-                raise Stop("empty")
-            if len(answer)<400 and re.search(r"额度|用量|余额|积分|超限|限流|quota|credit|rate.limit|too many requests|insufficient balance", answer,re.I) and classify(answer) in ("quota","rate_limit"):
-                emit(agent,"warning",code="possible_limit",message="回复疑似含额度或限流提示，请核对并告知用户。")
+        if agent==CLAUDE:
+            answer=claude(cmd,env,cwd,task,timeout).strip()
+        else:
+            with process(agent,cmd,env,cwd,timeout) as io:
+                if agent==AGY:
+                    answer=agy(*io,task,cwd).strip()
+                else:
+                    answer=acp(*io,task,cwd,selected,agent).strip()
+                    if task is None:
+                        emit(agent,"preflight_ok")
+                        return True
+        if not answer:
+            raise Stop("empty")
+        if len(answer)<400 and re.search(r"额度|用量|余额|积分|超限|限流|quota|credit|rate.limit|too many requests|insufficient balance", answer,re.I) and classify(answer) in ("quota","rate_limit"):
+            emit(agent,"warning",code="possible_limit",message="回复疑似含额度或限流提示，请核对并告知用户。")
         emit(agent,"received",answer=answer)
         return True
     except Stop as exc:
@@ -344,28 +461,34 @@ def unique_jobs(pairs):
 
 
 def main():
-    parser=argparse.ArgumentParser()
+    parser=argparse.ArgumentParser(allow_abbrev=False)
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument("--list-routes",action="store_true")
-    mode.add_argument("--check",nargs="?",const="both",choices=["both",AGY,DSH],help="Local prerequisites and login, no inference")
+    mode.add_argument("--check",nargs="?",const="both",help="One worker name. Default checks antigravity and dsh only.")
     parser.add_argument("--timeout",type=int,default=180)
     args=parser.parse_args()
     if os.name!="nt":
         parser.error("Windows only")
     if not 10<=args.timeout<=3600:
         parser.error("timeout must be 10..3600")
+    try:
+        known=set(BUILTINS)|set(settings().get("acp_agents",{}))
+    except Stop:
+        parser.error("invalid_settings")
     if args.list_routes:
         return 0 if run(DSH,None,args.timeout,threading.Barrier(1),True) else 1
-    if args.check:
+    if args.check is not None:
+        if args.check not in known|{"both"}:
+            parser.error("unknown worker")
         jobs={AGY:None,DSH:None} if args.check=="both" else {args.check:None}
     else:
         try:
             jobs=json.loads(sys.stdin.buffer.read().decode("utf-8-sig"), object_pairs_hook=unique_jobs)
         except ValueError:
             parser.error("expected UTF-8 JSON with unique keys")
-        if not isinstance(jobs,dict) or not jobs or set(jobs)-{AGY,DSH} or not all(
+        if not isinstance(jobs,dict) or not jobs or set(jobs)-known or not all(
                 isinstance(v,str) and v.strip() for v in jobs.values()):
-            parser.error("supply antigravity and/or dsh with nonempty text")
+            parser.error("use known external worker names with nonempty text")
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         gate=threading.Barrier(len(jobs))
         futures=[pool.submit(run,k,v,args.timeout,gate) for k,v in jobs.items()]

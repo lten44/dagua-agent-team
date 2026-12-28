@@ -1,5 +1,8 @@
 {
   "agy_exe": "",
   "dsh_launcher": "",
-  "dsh_route": []
+  "dsh_route": [],
+  "claude_exe": "",
+  "claude_model": "",
+  "acp_agents": {}
 }

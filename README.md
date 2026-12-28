@@ -1,14 +1,30 @@
 # Dagua Agent Team
 
-[English](README.en.md) · **1.0.0-beta.1** · Windows · Python 3.10+ · [MIT](LICENSE)
+[English](README.en.md) · **1.1.0-beta.1** · [下载 Windows 试用包](https://github.com/lten44/dagua-agent-team/releases/tag/v1.1.0-beta.1) · [MIT](LICENSE)
 
-在 Codex 里说一次需求，让反重力和 DSH 各自交一份答卷，由 Codex 核对证据、判断取舍。可以只接一方。助手通过本机官方程序工作，推理可能在云端完成，各用自己的账号和额度。
+**在你已经用惯的 Codex 里，给自己加几个助手。**
+
+我也看过 Orca 和 T3。对我来说，最费时间的是换一个工作台之后，还得把平时怎么拆任务、怎么验收、哪些地方不能动，再磨合一遍。我的项目约定写在 AGENTS.md 里，常用方法做成了 Skills，很多决定就在当前对话里。所以我把多助手协作也做成了一个 Codex Skill。
+
+还是在原来的对话里说需求。Codex 负责拆任务，把每个助手需要的材料分别交给它们，收回结果，再按你的标准复核。项目不用搬家。外部助手不会自动拿到你的历史对话或个人记忆。
+
+| 手头有什么 | 从哪里开始 |
+|---|---|
+| 只有 Codex | [安装技能](#install)后用下方示例，无需 Python 或第三方账号。独立并行需要当前会话支持子代理 |
+| 反重力、DSH 或其中之一 | 按第三节接入。视频盲审仅支持反重力 |
+| Claude Code 或其他 ACP 客户端 | 第三节有实验性文本接入。先用无敏感内容的小任务验证 |
+
+### 复制到 Codex 试试
+
+> 使用 $dagua-agent-team，只用 Codex，请并行委派两个子代理。A 核对时长，要求 15 秒、25 fps，实际 377 帧。B 核对片尾文字，确认稿是“让灵感被看见”，字幕抄录是“让灵感被看”。你收回结果再验算，说明哪些还得看原片。不要调用外部助手。
+
+预期能查出多了 2 帧（0.08 秒），抄录末尾少了“见”。没看原片，无法判断该删哪两帧，也需要回看字幕确认漏字发生在哪一步。当前环境没有子代理时，Codex 会说明限制并可自行分项检查。
 
 ![离线演示：Codex 派工，两条模拟线路回传 163 和 30，分别验算](docs/demo.gif)
 
-**先试离线演示。** 不需要账号，也不用配置密钥。上图是演示流程示意，真实任务需要对应客户端和自己的额度。本项目由社区独立开发。
+上图是另外一个双路离线模拟，不需要账号或额度。本项目由社区独立开发，真实调用可能使用云端服务和账号额度。
 
-## 1　先跑不花模型额度的自检
+## 1　可选的离线自检
 
 解压整个 ZIP。在含有 SKILL.md 的文件夹里打开 PowerShell，运行
 
@@ -20,7 +36,9 @@ python -B -X utf8 .\scripts\demo.py
 
 第一条只查环境，缺少不用的客户端可以忽略。第二条检查安全退出与回执。第三条启动两个本地模拟进程。如果看到 `PASS | verified 163 and 30`，说明离线派发与验算成功。真实登录另查。
 
-需要 Windows、PowerShell 和 [Python 3.10 或更新版本](https://www.python.org/downloads/windows/)。脚本只用 Python 标准库。没有附带客户端、账号、视频、密钥或第三方程序。macOS 和 Linux 未适配。
+外部调度和离线演示需要 Windows、PowerShell 和 [Python 3.10 或更新版本](https://www.python.org/downloads/windows/)。脚本只用 Python 标准库。没有附带客户端、账号、视频、密钥或第三方程序。macOS 和 Linux 未适配。
+
+<a id="install"></a>
 
 ## 2　安装到自己的 Codex
 
@@ -41,11 +59,37 @@ python -B -X utf8 .\scripts\demo.py
 
 不要把 ZIP 或多套一层的同名文件夹放进去。已有同名版本时保留原目录和个人配置，先比较再更新。在 Codex 新对话中输入 `$dagua-agent-team` 选择技能。未出现时重启 Codex 并核对上述位置。[Codex 技能目录说明](https://developers.openai.com/codex/skills/)
 
-## 3　按需接入，不用两个都装
+从 1.0 升级时，在技能目录外保留旧版及个人配置。把原有的 settings.local.json 复制到新版本即可，新增字段可省略。只使用 Codex 子代理时可跳过后续配置。
+
+## 3　按需接入外部助手
 
 在安装好的 dagua-agent-team 文件夹中打开 PowerShell。可让 Codex 代查环境，先发这段话
 
-> 使用 $dagua-agent-team 做本机接入检查。只检查我已安装的客户端，不安装、不发模型请求，不显示凭据。需要我选 DSH 路由时先给我候选名称。
+> 使用 $dagua-agent-team 帮我配置团队。先做离线检测，不启动其他客户端。告诉我哪些能接入，哪些还没验证。等我选定助手、程序和模型再生成配置。不要发模型请求，不显示凭据。
+
+首次配置可以让 Codex 把你选好的字段组成 UTF-8 JSON，通过标准输入传给 `python -B -X utf8 scripts/doctor.py --init`。它只新建 settings.local.json，已存在就停止。也可以手动复制 settings.example.json 后填写。配置文件只能来自你信任的本机环境。不要把模型密钥写进去。
+
+### 只接 Claude Code（实验性）
+
+需要支持安全模式和工具开关的 [Claude Code CLI](https://code.claude.com/docs/en/cli-reference)。用自己的客户端登录，把 `claude_model` 设为你已确认可用和计费方式的模型 ID。自动检测原生和部分 npm 安装，必要时用 `claude_exe` 指定可信的 claude.exe 绝对路径。
+
+运行 `python -B scripts/dispatch.py --check claude` 检查参数和登录。真实派工键为 `claude`，脚本向 CLI 指定模型，禁用内置工具、MCP 扩展和会话保存。无法据此确认后端实际结算的模型。预检不验证模型权限。只发脱敏文本。
+
+### 接一个自选 ACP 助手（实验性）
+
+适用于采用标准输入输出、协议版本 1、支持 [configOptions](https://agentclientprotocol.com/protocol/session-config-options) 且模型项 ID 为 `model` 的程序。只允许指定本机可信 .exe，启动模式限 `stdio`（无附加参数）、`acp` 或 `--acp`。客户端需自行完成登录。把下面的字段合入个人配置，两个占位值必须替换。
+
+```json
+{
+  "acp_agents": {
+    "reviewer": {"exe": "<可信程序的绝对路径>", "mode": "--acp", "model": "<已选模型ID>"}
+  }
+}
+```
+
+运行 `python -B scripts/dispatch.py --check reviewer`。预检会启动程序、建立会话并核对模型，不发题。实际任务中用 `reviewer` 作键。可配置多个不同名称，使用小写字母开头，后续可含数字、短横线或下划线。客户端不能确认指定模型时停止该路。仅发现 Gemini、OpenCode 或 Ollama 命令不代表支持派工。
+
+**验证范围**　Claude Code 已做本机参数和登录检查。Claude Code 回传、通用 ACP 协议和三路并发通过模拟进程测试，尚未用这些新接入口验证线上模型。客户端可能有自主工具权限，务必先在客户端限制权限。
 
 ### 只用反重力也可以
 
@@ -100,10 +144,14 @@ python -B -X utf8 .\scripts\dispatch.py --check antigravity
 ```mermaid
 flowchart LR
     U[用户] --> C[Codex 拆分任务]
+    C -->|当前会话支持时| S[Codex 子代理]
+    C -->|实验性文本| X[Claude Code 或自选 ACP]
     C -->|文本或授权的成片| A[Antigravity CLI]
     C -->|文本| D[DSH ACP]
     A --> V[Codex 核对证据]
     D --> V
+    S --> V
+    X --> V
     V --> R[采纳意见和未验证项]
 ```
 

@@ -1,4 +1,6 @@
 """Offline checks only. Never execute client binaries."""
+import argparse
+import json
 import os
 import shutil
 import sys
@@ -7,12 +9,37 @@ from pathlib import Path
 import dispatch as d
 
 
+def initialize(raw):
+    cfg=d.validate_settings(json.loads(raw,object_pairs_hook=d.unique_jobs))
+    route=cfg.get("dsh_route",[])
+    if route!=[] and (not isinstance(route,list) or len(route)!=2 or not all(
+            isinstance(x,str) and x.strip() for x in route)):
+        raise ValueError
+    with d.CONFIG.open("x",encoding="utf8") as f:
+        json.dump(cfg,f,ensure_ascii=False,indent=2)
+        f.write("\n")
+
+
 def main():
+    parser=argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("--init",action="store_true",help="Create settings.local.json once from selected UTF-8 JSON on stdin")
+    args=parser.parse_args()
     print("Dagua Agent Team | offline checks")
     core = sys.platform == "win32" and sys.version_info >= (3, 10)
     print("Runtime:", sys.platform, sys.version.split()[0], "OK" if core else "UNSUPPORTED")
     if not core:
         return 1
+    if args.init:
+        try:
+            initialize(sys.stdin.buffer.read().decode("utf-8-sig"))
+        except FileExistsError:
+            print("EXISTS | existing settings unchanged")
+            return 2
+        except (OSError,ValueError):
+            print("INIT FAILED | check permissions and settings format")
+            return 2
+        print("CREATED settings.local.json")
+    print("Codex only: no external setup required | check subagent availability in your chat")
     try:
         cfg = d.settings()
     except d.Stop:
@@ -33,6 +60,13 @@ def main():
         print("DSH route: NOT SET | see README.md")
     else:
         print("DSH route: SET (not verified)")
+    print("Claude Code:", "FOUND" if d.claude_path(cfg).is_file() else "MISSING",
+          "| model", "SET" if cfg.get("claude_model") else "NOT SET")
+    for name,spec in cfg.get("acp_agents",{}).items():
+        print("ACP",name,"FOUND" if Path(spec["exe"]).is_file() else "MISSING","| unverified")
+    for name in ("gemini","opencode","ollama"):
+        if shutil.which(name):
+            print(name,"DETECTED ONLY | no built-in adapter")
     for name in ("ffmpeg", "ffprobe"):
         print(name, "FOUND" if shutil.which(name) else "MISSING (video only)")
     print("No login or service check. Only your selected assistant is required.")
