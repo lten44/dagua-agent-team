@@ -62,6 +62,12 @@ def peer():
                     "other" if scenario=="drift" else "chosen","options":[{"value":"chosen"}]}]
         elif method == "session/prompt":
             assert args["sessionId"] == SID
+            if scenario == "stream":
+                import time
+                for i in range(1500):
+                    answer(str(i))
+                    time.sleep(.01)
+                return
             task = args["prompt"][0]["text"]
             if task.endswith("seed-39"):
                 fake.write_text(json.dumps({"cwd":str(Path.cwd()), "number":39}),encoding="utf8")

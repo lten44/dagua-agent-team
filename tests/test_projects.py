@@ -1,4 +1,5 @@
 """Project lifecycle from an isolated synthetic home, never a live account."""
+import errno
 import json
 import os
 from pathlib import Path
@@ -6,6 +7,7 @@ import subprocess as sp
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -14,6 +16,7 @@ sys.path.insert(0,str(ROOT/"scripts"))
 import dispatch as d
 import doctor
 import blind_review as video
+import team
 
 
 class Projects(unittest.TestCase):
@@ -35,6 +38,133 @@ class Projects(unittest.TestCase):
     def init(self):
         self.call("init","橘子")
         self.assertTrue((self.root/"project.json").exists())
+
+    def test_storage_contention_and_permanent_errors(self):
+        file=self.home/"record.json"
+        team.write(file,{"n":1})
+        replace=os.replace
+        denied=PermissionError(errno.EACCES,"busy")
+        sharing=OSError("sharing")
+        sharing.winerror=32
+        with patch.object(d,"WINDOWS",True), patch.object(team.time,"sleep") as sleep:
+            with patch.object(Path,"read_text",side_effect=[denied,sharing,'{"n":1}']):
+                self.assertEqual(team.read(file),{"n":1})
+            self.assertEqual(sleep.call_count,2)
+            def busy_once(src,dst):
+                if attempt.call_count==1:
+                    raise sharing
+                self.assertEqual(team.read(file),{"n":1})
+                return replace(src,dst)
+            with patch.object(os,"replace",side_effect=busy_once) as attempt:
+                team.write(file,{"n":2})
+                self.assertEqual(attempt.call_count,2)
+            for error,attempts in [(denied,6),(OSError(errno.ENOSPC,"full"),1)]:
+                with patch.object(os,"replace",side_effect=error) as attempt:
+                    with self.assertRaises(type(error)):
+                        team.write(file,{"n":3})
+                    self.assertEqual(attempt.call_count,attempts)
+                self.assertEqual(team.read(file),{"n":2})
+                self.assertEqual(list(self.home.iterdir()),[file])
+            with patch.object(Path,"read_text",side_effect=denied) as attempt:
+                with self.assertRaises(PermissionError):
+                    team.read(file)
+                self.assertEqual(attempt.call_count,6)
+            with patch.object(Path,"read_text",return_value="{") as attempt:
+                with self.assertRaises(json.JSONDecodeError):
+                    team.read(file)
+                self.assertEqual(attempt.call_count,1)
+        with patch.object(d,"WINDOWS",False), patch.object(Path,"read_text",side_effect=denied) as attempt:
+            with self.assertRaises(PermissionError):
+                team.read(file)
+            self.assertEqual(attempt.call_count,1)
+
+    def test_recheck_links_on_retry(self):
+        file=self.home/"record.json"
+        team.write(file,{"keep":True})
+        alias=self.home/"alias"
+        with patch.object(d,"WINDOWS",True), patch.object(os,"replace",
+                side_effect=PermissionError(errno.EACCES,"busy")) as replace, \
+                patch.object(team.time,"sleep",side_effect=lambda _:os.link(file,alias)):
+            with self.assertRaises(team.BindingError):
+                team.write(file,{"keep":False})
+            self.assertEqual(replace.call_count,1)
+        self.assertTrue(json.loads(alias.read_text())["keep"])
+
+    @unittest.skipUnless(os.name=="nt","Windows file sharing")
+    def test_windows_open_reader_during_replace(self):
+        file=self.home/"record.json"
+        team.write(file,{"n":1})
+        # Keep an actual Windows handle open until the first sharing conflict.
+        with file.open("rb") as reader:
+            def release(_):
+                if not reader.closed:
+                    self.assertEqual(json.load(reader),{"n":1})
+                    reader.close()
+            with patch.object(team.time,"sleep",side_effect=release) as pause:
+                team.write(file,{"n":2})
+                self.assertTrue(pause.called)
+        self.assertEqual(team.read(file),{"n":2})
+
+    def recording(self):
+        base=patch.object(team,"BASE",self.base)
+        base.start()
+        self.addCleanup(base.stop)
+        project=team.Project("橘子",create=True)
+        args=SimpleNamespace(title="",host="lead",save_text=False,probe=None,check=None,
+                             list_routes=False,continue_from=None,keep_session=False)
+        return project,project.record(args,{"worker":"test"},{})
+
+    def test_duplicate_stop_and_interruption(self):
+        project,record=self.recording()
+        with patch.object(team,"output"), self.assertRaises(KeyboardInterrupt):
+            with record as journal:
+                first,=self.call("stop","橘子",journal.id)
+                second,=self.call("stop","橘子",journal.id)
+                self.assertFalse(first["already_requested"])
+                self.assertTrue(second["already_requested"])
+                self.assertTrue(journal.stop_requested())
+                self.assertTrue(self.call("status","橘子","--run",journal.id)[1]["stop_requested"])
+                self.call("clean","橘子",rc=1)
+                raise KeyboardInterrupt
+        row=project.load(journal.id)
+        self.assertTrue(row["stop_requested"])
+        self.assertEqual(row["state"],"failed")
+        self.assertFalse(project.lock.exists())
+
+    def test_stop_loses_race_to_finish(self):
+        project,record=self.recording()
+        write=team.write
+        def late_stop(path,data):
+            if data.get("ended"):
+                self.assertEqual(self.call("stop","橘子",data["run_id"],rc=1)[0]["code"],
+                                 "stop_unavailable")
+            write(path,data)
+        with patch.object(team,"output"), patch.object(team,"write",side_effect=late_stop), record as journal:
+            journal.event("worker","received",{"answer":"ok"})
+        self.assertFalse(project.load(journal.id)["stop_requested"])
+        self.assertFalse(project.lock.exists())
+
+    def test_failed_final_save_retains_stop_and_blocks_cleanup(self):
+        project,record=self.recording()
+        with patch.object(team,"output"), self.assertRaises(PermissionError):
+            with record as journal:
+                self.call("stop","橘子",journal.id)
+                deny=patch.object(team,"write",side_effect=PermissionError("denied"))
+                deny.start()
+                self.addCleanup(deny.stop)
+        self.assertTrue(journal.stop.is_file())
+        self.assertEqual(project.load(journal.id)["state"],"running")
+        self.assertEqual(self.call("clean","橘子",rc=1)[0]["code"],"project_busy")
+
+    def test_stop_rejects_foreign_marker(self):
+        project,record=self.recording()
+        with patch.object(team,"output"), self.assertRaisesRegex(team.Problem,"invalid_stop_marker"):
+            with record as journal:
+                journal.stop.write_text("foreign")
+                self.assertEqual(self.call("stop","橘子",journal.id,rc=1)[0]["code"],
+                                 "invalid_stop_marker")
+        self.assertEqual(journal.stop.read_text(),"foreign")
+        self.assertTrue(project.lock.is_dir())
 
     def test_two_rounds_reopen_and_cleanup(self):
         self.init()
@@ -140,6 +270,18 @@ def prepare(agent,listing):
     if agent=="other": raise d.Stop("quota")
     return [sys.executable,"-B",str(Path.cwd()/"mock.py")],os.environ.copy(),"chosen"
 d.prepare_agent=prepare
+if os.environ.get("TEST_SCENARIO")=="stream":
+    # Record progress on each real mock ACP chunk while the CLI reads the same file.
+    acp=d.acp
+    def streaming(send,receive,*args,**kwargs):
+        def progress():
+            message=receive()
+            if message.get("method")=="session/update":
+                chunk=message["params"]["update"]["content"]["text"]
+                d.LOCAL.journal.identify("worker",progress=int(chunk))
+            return message
+        return acp(send,progress,*args,**kwargs)
+    d.acp=streaming
 sys.stdout.reconfigure(encoding="utf8")
 try:
     sys.exit(team.main())
@@ -176,24 +318,69 @@ except team.Problem as e:
     def test_stop_by_run(self):
         self.init()
         boot=self.synthetic_cli()
-        (self.home/"mock.py").write_text("import time\ntime.sleep(30)\n")
+        self.env["TEST_SCENARIO"]="stream"
+        for fault in (False,True,False):
+            with self.subTest(readback_failure=fault):
+                self.stop_stream(boot,fault)
+
+    def stop_stream(self,boot,fault):
         cmd=[*boot,"run","橘子","--host","lead","--allow","worker"]
         with sp.Popen(cmd,cwd=self.home,env=self.env,stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE) as proc:
             try:
                 proc.stdin.write(b'{"worker":"sample"}')
                 proc.stdin.close()
                 proc.stdin=None
-                for _ in range(100):
-                    rows=list((self.root/"runs").glob("*.json"))
-                    if rows and json.loads(rows[0].read_text(encoding="utf8"))["workers"]["worker"].get("cwd"):
+                started=json.loads(proc.stdout.readline())
+                self.assertEqual(started["event"],"run_started")
+                run=started["run_id"]
+                deadline=time.monotonic()+10
+                previous=-1
+                while time.monotonic()<deadline:
+                    header,row=self.call("status","橘子","--run",run)
+                    self.assertTrue(header["busy_or_interrupted"])
+                    self.assertEqual(row["state"],"running")
+                    worker=row["workers"]["worker"]
+                    current=worker.get("progress",-1)
+                    if current>previous>=0:
                         break
-                    time.sleep(.05)
-                self.assertTrue(rows)
-                self.call("stop","橘子",rows[0].stem)
+                    previous=current
+                    time.sleep(.03)
+                else:
+                    self.fail("worker never produced two distinct progress snapshots")
+                self.assertTrue(worker["sent"] and worker["cwd"])
+                command=None
+                if fault:
+                    command=[sys.executable,"-B","-c","""
+import sys
+sys.path.insert(0,sys.argv.pop(1))
+import team
+original=team.Project.load
+def load(self,key):
+    if getattr(self,"loaded",False):
+        raise PermissionError("injected after marker")
+    self.loaded=True
+    return original(self,key)
+team.Project.load=load
+sys.exit(team.main())
+""",str(ROOT/"scripts")]
+                receipt,=self.call("stop","橘子",run,command=command,rc=int(fault))
+                self.assertEqual(receipt["event"],"stop_requested")
+                self.assertFalse(receipt["already_requested"])
+                self.assertEqual(receipt["remote_stop"],"unconfirmed")
+                if fault:
+                    self.assertEqual(receipt["code"],"stop_readback_failed")
+                    self.assertEqual(receipt["verification"],"unconfirmed")
+                    self.assertEqual(receipt["reason"],"PermissionError")
                 out,err=proc.communicate(timeout=12)
                 self.assertEqual(proc.returncode,1,(out,err))
                 self.assertIn(b"stopped_locally",out)
-                self.assertTrue(self.call("status","橘子")[1]["stop_requested"])
+                header,final=self.call("status","橘子","--run",run)
+                self.assertFalse(header["busy_or_interrupted"])
+                self.assertTrue(final["stop_requested"])
+                self.assertEqual(final["state"],"failed")
+                events=final["workers"]["worker"]["events"]
+                self.assertEqual(events[-1]["code"],"stopped_locally")
+                self.assertEqual(self.call("stop","橘子",run,rc=1)[0]["code"],"not_running")
             finally:
                 if proc.poll() is None:
                     proc.kill()

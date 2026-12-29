@@ -1,3 +1,11 @@
+# 1.2.0-beta.2
+
+- Windows 项目记录读写遇到短暂占用时有限重试。持续拒绝访问或记录损坏仍会报错。
+- 停止与收尾按运行号协调。已发出但回读失败会明确提示，逐路结果以 status 为准。升级前请用旧版本完成或停止在跑的任务。
+- 通过模拟流式助手覆盖并发 status、重复 stop、回读失败与最终记录核对。外部模式仍为实验。
+
+Windows project storage now retries transient access conflicts within a fixed limit. Stop requests are coordinated with finalization. A failed readback after signaling is reported separately. Verify each worker via status. Finish active runs with the original version before upgrading. External integrations remain experimental.
+
 # 1.2.0-beta.1
 
 - 优先当前宿主原生委派，提供离线两轮体验。可选项目索引支持查记录、本地停止、归档、恢复与清理预览。旧的一次性入口保留。

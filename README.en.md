@@ -1,7 +1,9 @@
 # Dagua Agent Team
 
 > [!IMPORTANT]
-> **v1.2.0-beta.1 notice** — Start with native delegation or the offline demo. External and mixed teams are experimental. Use synthetic data, an isolated test account and a separate client profile only. A new bot or directory alone may share existing memory. Real calls may cost money and leave client history, logs or memories. Never delete shared databases manually.
+> [Download v1.2.0-beta.2](https://github.com/lten44/dagua-agent-team/releases/tag/v1.2.0-beta.2) when published. Choose `Dagua-Agent-Team-v1.2.0-beta.2.zip`. Finish active runs with the old version before upgrading. Keep the old folder and settings.
+>
+> **v1.2.0-beta.2 notice** — Start with native delegation or the offline demo. External and mixed teams are experimental. Use synthetic data, an isolated test account and a separate client profile only. A new bot or directory alone may share existing memory. Real calls may cost money and leave client history, logs or memories. Never delete shared databases manually.
 >
 > Project mode saves local metadata by default, potentially including session IDs. Saving real prompts and replies requires explicit approval each round. Native history belongs to the host. Client history visibility and continuation still need live testing. Exit previews only. Uninstalling leaves records intact. Older 1.0 and 1.1 beta packages lack these project controls.
 
@@ -15,11 +17,11 @@ Native delegation (for example, Codex subagents or Hermes delegate_task) require
 
 From the skill folder, use `python -B scripts/team.py init soda` then `python -B scripts/team.py run soda --host lead --allow reviewer --keep-session` with approved JSON on stdin. For a follow-up use --continue-from RUN_ID instead of --keep-session. Only custom ACP workers can be bound. The legacy dispatch.py interface stays separate. Mixed teams keep native history in the host.
 
-Project metadata, IDs and workspaces live under ~/.dagua-agent-team/projects. Real text is saved only with --save-text. Keep this private. Use status soda, stop soda RUN_ID, exit soda (preview), archive soda or reopen soda. A local stop cannot guarantee remote cancellation or refunds. After archiving, clean soda previews the scope. Only after explicit approval and backup, clean soda --apply PREVIEW_TOKEN permanently removes the listed local metadata and empty directories. No external database, history, account or memory is managed. [Detailed guide in Chinese](PROJECTS.md).
+Project metadata, IDs and workspaces live under ~/.dagua-agent-team/projects. Real text is saved only with --save-text. Keep this private. Use status soda, stop soda RUN_ID, exit soda (preview), archive soda or reopen soda. If you see `stop_readback_failed`, the local request was issued but the follow-up read failed. Check `status soda --run RUN_ID` for each worker's outcome without resending. A local stop cannot guarantee remote cancellation or refunds. After archiving, clean soda previews the scope. Only after explicit approval and backup, clean soda --apply PREVIEW_TOKEN permanently removes the listed local metadata and empty directories. No external database, history, account or memory is managed. [Detailed guide in Chinese](PROJECTS.md).
 
 Expect 163 and 30, positive local overlap and PASS. The demo uses no external worker credits. Your host chat may still cost money. This beta still needs live client testing. Before live use, approve the workers, shared data, tool permissions and cost limits. The coordinator reports each outcome, flags quota problems immediately and never switches routes automatically.
 
-[简体中文](README.md) · **v1.2.0-beta.1** · [Test guide (Chinese)](HOST-TEST.md) · [MIT](LICENSE)
+[简体中文](README.md) · **v1.2.0-beta.2** · [Test guide (Chinese)](HOST-TEST.md) · [MIT](LICENSE)
 
 **Legacy CLI, custom ACP only.** Try `python -B scripts/dispatch.py --host lead --allow reviewer --probe reviewer` for initialize only. This starts the client without requesting a session or verifying a model. Full --check can leave empty sessions. Normal tasks still use temporary directories. Use --keep-session on an approved text job and --resume reviewer=LOCAL_KEY on the next job with the same host and approved worker. Each worker requires its own key. Unsupported or unverified restoration stops without a new session. Test offline with `python -B tests/test_sessions.py -v`.
 

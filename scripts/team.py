@@ -2,6 +2,7 @@
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import errno
 import hashlib
 import json
 import os
@@ -11,6 +12,7 @@ import secrets
 import sys
 import tempfile
 import threading
+import time
 
 import dispatch as d
 from session_store import BindingError, check_path
@@ -41,21 +43,68 @@ def ensure(path, create=False):
         raise Problem("project_directory_not_private")
 
 
+def storage_io(operation):
+    # Windows can report access denied during replacement even for a valid ACL.
+    # Retry only an individual file operation, never a dispatch or a whole stop.
+    for delay in (.01, .02, .04, .08, .16, None):
+        try:
+            return operation()
+        except OSError as exc:
+            winerror = getattr(exc, "winerror", None)
+            transient = winerror in (5, 32, 33) or (winerror is None and exc.errno == errno.EACCES)
+            if not d.WINDOWS or not transient or delay is None:
+                raise
+            time.sleep(delay)
+
+
 def read(path):
-    check_path(path, False)
-    obj = json.loads(path.read_text(encoding="utf8"), object_pairs_hook=d.unique_jobs)
+    def snapshot():
+        check_path(path, False)
+        return path.read_text(encoding="utf8")
+    obj = json.loads(storage_io(snapshot), object_pairs_hook=d.unique_jobs)
     if not isinstance(obj, dict):
         raise Problem("invalid_record")
     return obj
 
 
+def marker_exists(path):
+    try:
+        attrs=check_path(path,False)
+    except FileNotFoundError:
+        return False
+    if attrs.st_size:
+        raise Problem("invalid_stop_marker")
+    return True
+
+
 def write(path, obj):
     ensure(path.parent)
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf8", dir=path.parent, delete=False) as f:
-        json.dump(obj, f, ensure_ascii=False, indent=2)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(f.name, path)
+    f = tempfile.NamedTemporaryFile(mode="w", encoding="utf8", dir=path.parent, delete=False)
+    tmp = Path(f.name)
+
+    def publish():
+        ensure(path.parent)
+        check_path(tmp, False)
+        try:
+            check_path(path, False)
+        except FileNotFoundError:
+            pass  # first publication
+        os.replace(tmp, path)
+
+    try:
+        with f:
+            json.dump(obj, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        storage_io(publish)
+    except BaseException:
+        # Never remove the last published record on a failed update.
+        try:
+            check_path(tmp, False)
+            tmp.unlink()
+        except FileNotFoundError:
+            pass  # interrupted just after replacement
+        raise
 
 
 def project_name(name):
@@ -102,8 +151,13 @@ class Project:
             raise Problem("project_busy") from exc
         try:
             yield
-        finally:
-            self.lock.rmdir()
+        except BaseException:
+            # Preserve the original error and any unresolved stop signal.
+            if not any(self.lock.iterdir()):
+                storage_io(self.lock.rmdir)
+            raise
+        else:
+            storage_io(self.lock.rmdir)
 
     def load(self, run_id):
         if run_id not in self.meta["runs"]:
@@ -141,8 +195,9 @@ class Project:
             log=Journal(self,args,jobs)
             self.meta["runs"].append(log.id)
             write(self.manifest,self.meta)
-            output(event="run_started",run_id=log.id,record=str(log.path),simulated=self.simulated)
             try:
+                log.ready.touch(mode=0o600,exist_ok=False)
+                output(event="run_started",run_id=log.id,record=str(log.path),simulated=self.simulated)
                 yield log
             finally:
                 log.finish()
@@ -155,6 +210,8 @@ class Project:
                busy_or_interrupted=self.lock.exists(),runs=len(self.meta["runs"]))
         for key in ([run_id] if run_id else self.meta["runs"]):
             data=self.load(key)
+            if data["state"]=="running" and storage_io(lambda: marker_exists(self.lock/key)):
+                data["stop_requested"]=True
             for item in data["workers"].values():
                 item.pop("session_key",None)
                 item.pop("workspace_key",None)
@@ -170,13 +227,38 @@ class Project:
     def stop(self,run_id):
         if self.load(run_id)["state"]!="running" or not self.lock.is_dir():
             raise Problem("not_running")
-        ensure(self.lock)
         stop=self.lock/run_id
-        stop.touch(mode=0o600,exist_ok=False)
-        if self.load(run_id)["state"]!="running":
-            stop.unlink(missing_ok=True)
-            raise Problem("not_running")
-        output(event="stop_requested",run_id=run_id,remote_stop="unconfirmed")
+        ready=self.lock/(run_id+".ready")
+        # Exactly one requester can claim this run's token. finish() competes
+        # for the same token, so a late stop cannot recreate a stale marker.
+        def signal():
+            ensure(self.lock)
+            if not marker_exists(ready):
+                raise FileNotFoundError
+            if marker_exists(stop):
+                return True
+            os.rename(ready,stop)
+            return False
+
+        try:
+            duplicate=storage_io(signal)
+        except FileNotFoundError:
+            if not storage_io(lambda: marker_exists(stop)):
+                if self.load(run_id)["state"]=="running":
+                    raise Problem("stop_unavailable")
+                raise Problem("not_running")
+            duplicate=True
+
+        receipt=dict(event="stop_requested",run_id=run_id,already_requested=duplicate,
+                     remote_stop="unconfirmed")
+        try:
+            state=self.load(run_id)["state"]
+        except (OSError,Problem,BindingError,ValueError,KeyError,TypeError,RuntimeError) as exc:
+            output(**receipt,verification="unconfirmed",code="stop_readback_failed",
+                   reason=type(exc).__name__)
+            return 1
+        output(**receipt,run_state=state)
+        return 0
 
     def inventory(self):
         # Enumerate only records we created. Unknown files and linked paths veto cleanup.
@@ -268,6 +350,7 @@ class Journal:
         self.id=secrets.token_hex(8)
         self.path=self.root/"runs"/(self.id+".json")
         self.stop=project.lock/self.id
+        self.ready=project.lock/(self.id+".ready")
         self.guard=threading.Lock()
         self.save_text=args.save_text
         workers={}
@@ -327,15 +410,18 @@ class Journal:
             write(self.path,self.data)
 
     def stop_requested(self):
-        return self.stop.exists()
+        return storage_io(lambda: marker_exists(self.stop))
 
     def finish(self):
         states=[x["state"] for x in self.data["workers"].values()]
         ok=sum(s in ("received","preflight_ok","handshake_ok","routes") for s in states)
         self.data.update(ended=now(),state="complete" if ok==len(states) else "partial" if ok else "failed")
-        self.data["stop_requested"]=self.stop.exists()
+        if storage_io(lambda: marker_exists(self.ready)):
+            storage_io(lambda: self.ready.unlink(missing_ok=True))
+        self.data["stop_requested"]=self.stop_requested()
         write(self.path,self.data)
-        self.stop.unlink(missing_ok=True)
+        if self.data["stop_requested"]:
+            storage_io(self.stop.unlink)
 
 
 def demo(project, previous):
@@ -437,7 +523,7 @@ def main(argv=None):
     elif action=="status":
         proj.status(args.run,args.show_session_id,args.show_text)
     elif action=="stop":
-        proj.stop(args.run_id)
+        return proj.stop(args.run_id)
     else:
         proj.lifecycle(action,getattr(args,"apply",None))
     return 0
