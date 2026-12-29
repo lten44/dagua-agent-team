@@ -1,15 +1,41 @@
 # Dagua Agent Team
 
+**Give your usual AI assistant a team.** Describe the goal in your current conversation. The lead divides the work, collects independent answers and checks them against your requirements. You can stay in one chat.
+
+[简体中文](README.md) · [Get started](#start) · [Project records (Chinese)](PROJECTS.md) · [MIT](LICENSE)
+
+![Two local workers return simulated answers for verification](docs/demo.gif)
+
+*Offline simulation. Codex sends two tasks in parallel. Antigravity counts frames, DSH sums numbers, and the lead verifies 163 and 30 independently. No live accounts are involved.*
+
+## Why I built this
+
+I use Codex for development and video editing, sometimes alongside DeepSeek and Antigravity. Switching between chats meant repeating project decisions and copying replies back for review. I looked at Orca and T3 Code, but I already had my AGENTS.md, skills and working history. I wanted the assistant familiar with my project to manage the team.
+
+## An example from a comic series
+
+> Compare this script and storyboard for continuity issues. Give me suggestions without editing anything.
+
+With native delegation and permission to read both sources, one worker notices that the lead lost his key in scene 8. Another sees him unlock a door in scene 9. The coordinator checks both sources for a spare key, then points out the gap and suggests a bridging shot. You decide what to change. Simple tasks can stay with the lead. A solo check should always be labeled as such.
+
+<a id="start"></a>
+
+## Get started
+
+After loading the skill, say:
+
+> Open dagua-agent-team. Explain how you can help. Do not assign tasks or start external clients yet.
+
 > [!IMPORTANT]
-> [Download v1.2.0-beta.2](https://github.com/lten44/dagua-agent-team/releases/tag/v1.2.0-beta.2) when published. Choose `Dagua-Agent-Team-v1.2.0-beta.2.zip`. Finish active runs with the old version before upgrading. Keep the old folder and settings.
+> [Download v1.2.0-beta.2](https://github.com/lten44/dagua-agent-team/releases/tag/v1.2.0-beta.2). Choose `Dagua-Agent-Team-v1.2.0-beta.2.zip`. Finish active runs with the old version before upgrading. Keep the old folder and settings.
 >
 > **v1.2.0-beta.2 notice** — Start with native delegation or the offline demo. External and mixed teams are experimental. Use synthetic data, an isolated test account and a separate client profile only. A new bot or directory alone may share existing memory. Real calls may cost money and leave client history, logs or memories. Never delete shared databases manually.
->
-> Project mode saves local metadata by default, potentially including session IDs. Saving real prompts and replies requires explicit approval each round. Native history belongs to the host. Client history visibility and continuation still need live testing. Exit previews only. Uninstalling leaves records intact. Older 1.0 and 1.1 beta packages lack these project controls.
 
-## Quick start · Paste this after loading the skill
+For a fresh installation, copy the folder containing SKILL.md to `$HOME/.agents/skills/dagua-agent-team`. Open a new conversation and try the following request. Codex-only use requires no Python or external client. Parallel delegation depends on your current session. If unavailable, the lead can perform a clearly labeled solo check.
 
-> Open dagua-agent-team. Check the current session for native delegation first. Explain native, external and mixed collaboration and who owns the records. Do not launch external clients.
+> Use $dagua-agent-team. Delegate two independent checks to native Codex subagents only. One should compare 377 frames at 25 fps against a 15-second requirement. The other should compare the approved title “Stay curious” with the transcript “Stay curiou”. Check both answers yourself.
+
+The export runs two frames long. The transcript lacks the final “s”. Verify the source before editing.
 
 Native delegation (for example, Codex subagents or Hermes delegate_task) requires no external installation. The host checks its own tools. An unknown native status in doctor.py does not mean unavailable. Use native workers for authorized source inspection. External text workers get approved text only and may not open files, inspect media or use tools.
 
@@ -21,27 +47,13 @@ Project metadata, IDs and workspaces live under ~/.dagua-agent-team/projects. Re
 
 Expect 163 and 30, positive local overlap and PASS. The demo uses no external worker credits. Your host chat may still cost money. This beta still needs live client testing. Before live use, approve the workers, shared data, tool permissions and cost limits. The coordinator reports each outcome, flags quota problems immediately and never switches routes automatically.
 
-[简体中文](README.md) · **v1.2.0-beta.2** · [Test guide (Chinese)](HOST-TEST.md) · [MIT](LICENSE)
-
 **Legacy CLI, custom ACP only.** Try `python -B scripts/dispatch.py --host lead --allow reviewer --probe reviewer` for initialize only. This starts the client without requesting a session or verifying a model. Full --check can leave empty sessions. Normal tasks still use temporary directories. Use --keep-session on an approved text job and --resume reviewer=LOCAL_KEY on the next job with the same host and approved worker. Each worker requires its own key. Unsupported or unverified restoration stops without a new session. Test offline with `python -B tests/test_sessions.py -v`.
 
 Keep the key and work/sessions directory private. Each binding.json contains the client session ID, worker, scope digest, version and status. No transcript is stored by this feature. Only --show-session-id explicitly exposes the ID in tracked output. Resume only ready bindings. Never retry pending tasks or force a busy lock. Check client history separately before retiring a local workspace. Closing a connection does not erase client history. [ACP session lifecycle](https://agentclientprotocol.com/protocol/v1/session-setup) · [Local lifecycle guide (Chinese)](SESSIONS.md).
 
-Linux and macOS are experimental. Preview 5 passed mocked CLI tests on Ubuntu and macOS Intel. Live integrations remain unverified. Try python3 -B scripts/demo.py. Only generic ACP text workers are enabled on POSIX. Use an absolute path to a trusted executable with execute permission in acp_agents, e.g. /opt/tools/reviewer. The host supplies identity and approved names automatically. Manual preflight after approval: `python3 -B scripts/dispatch.py --host lead --allow reviewer --check reviewer`. Built-in adapters and external video review require Windows. Native delegation depends on your host.
+Linux and macOS are experimental. Beta 2 passed mocked CLI tests on Ubuntu and macOS Intel. Live integrations remain unverified. Try python3 -B scripts/demo.py. Only generic ACP text workers are enabled on POSIX. Use an absolute path to a trusted executable with execute permission in acp_agents, e.g. /opt/tools/reviewer. The host supplies identity and approved names automatically. Manual preflight after approval: `python3 -B scripts/dispatch.py --host lead --allow reviewer --check reviewer`. Built-in adapters and external video review require Windows. Native delegation depends on your host.
 
 Load the skill in your chosen coordinator's session. Community tests covered some older Hermes workflows. The examples below show Codex and legacy commands. For this beta use --host with one explicit --allow per approved worker. Try python -B scripts/demo.py --host hermes offline first.
-
-**Keep your Codex workflow and add teammates when you need them.**
-
-After looking at Orca and T3, I wanted to keep working in the conversation where my project decisions already lived. This skill lets Codex apply your AGENTS.md, familiar skills and acceptance criteria when it divides a task and checks the results. External workers only need the specific material you approve.
-
-For a fresh installation, copy the folder containing SKILL.md to `$HOME/.agents/skills/dagua-agent-team`. Open a new conversation and try the following request. Codex-only use requires no Python or external client. Parallel delegation depends on your current session. If unavailable, the lead can perform a clearly labeled solo check.
-
-> Use $dagua-agent-team. Delegate two independent checks to native Codex subagents only. One should compare 377 frames at 25 fps against a 15-second requirement. The other should compare the approved title “Stay curious” with the transcript “Stay curiou”. Check both answers yourself.
-
-The export runs two frames long. The transcript lacks the final “s”. Verify the source before editing.
-
-![Two local workers return simulated answers for verification](docs/demo.gif)
 
 ## Optional offline demo with Python 3.10+
 
