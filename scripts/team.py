@@ -180,14 +180,62 @@ class Project:
             keys[worker]=key
         for other in self.meta["runs"][self.meta["runs"].index(parent)+1:]:
             for entry in self.load(other)["workers"].values():
-                if entry.get("session_key") in keys.values() and entry.get("sent"):
+                if entry.get("session_key") in keys.values() and (entry.get("sent") or entry.get("submission_started")):
                     raise Problem("newer_turn_exists")
         return keys
+
+    def review(self,args,jobs,config):
+        if self.meta["archived"] or self.lock.exists():
+            raise Problem("project_archived" if self.meta["archived"] else "project_busy")
+        if args.continue_from is not None:
+            self.continuation(args.continue_from,args.host,jobs)
+        # Bind the preview to the specific project revision, permissions and text.
+        # No tasks, config, or approval tokens are written by a preview.
+        flags={k:v for k,v in vars(args).items()
+               if k not in ("approve_plan","permissions_checked","show_payload")}
+        scope=[str(self.root),self.meta,flags,config,d.RULE,jobs]
+        digest=hashlib.sha256(json.dumps(scope,sort_keys=True).encode()).hexdigest()
+        if args.approve_plan is not None:
+            if not args.permissions_checked or args.show_payload:
+                raise Problem("permissions_not_confirmed")
+            if not args.approve_plan.isascii() or not secrets.compare_digest(digest,args.approve_plan):
+                raise Problem("plan_changed")
+            self.reviewed_settings=config
+            self.reviewed_revision=self.meta
+            return True
+        workers={}
+        for name,task in jobs.items():
+            spec=config.get("acp_agents",{}).get(name,{})
+            model=spec.get("model")
+            if name==d.DSH:
+                model=config.get("dsh_route")
+            if name==d.CLAUDE:
+                model=config.get("claude_model")
+            worker={"target":model or "client_default_or_unknown",
+                    "task_chars":len(task or ""),"model_verified":False}
+            if args.show_payload:
+                worker["launcher"]=spec.get("exe") or config.get({
+                    d.DSH:"dsh_launcher",d.CLAUDE:"claude_exe",d.AGY:"agy_exe"}.get(name)) or "auto_discovery"
+            if args.show_payload and task is not None:
+                worker["outgoing_text"]=d.RULE+task
+            workers[name]=worker
+        action="probe" if args.probe else "check" if args.check else "routes" if args.list_routes else "text"
+        output(event="awaiting_approval",project=self.name,host=args.host,action=action,
+               workers=workers,plan=digest,launched=False,fee="unknown",
+               permissions="verify client isolation and tools before approval",
+               client_history="unknown",workspace="private project workspace, not a sandbox",
+               retention="plaintext" if args.save_text else "metadata",
+               session="no_session_requested" if args.probe else "continue" if args.continue_from else "retain" if args.keep_session else "one-shot",
+               previous=args.continue_from,expose_id=args.show_session_id,
+               next_step="Review scope privately. Only after approval repeat with --permissions-checked --approve-plan DIGEST")
+        return False
 
     @contextmanager
     def record(self,args,jobs,keys):
         with self.exclusive():
             self.refresh()
+            if getattr(self,"reviewed_revision",self.meta)!=self.meta:
+                raise Problem("plan_changed")
             if self.meta["archived"]:
                 raise Problem("project_archived")
             if args.continue_from is not None:
@@ -203,15 +251,30 @@ class Project:
                 log.finish()
                 output(event="run_finished",run_id=log.id,state=log.data["state"],record=str(log.path))
 
-    def status(self, run_id=None, show_id=False, show_text=False):
+    def status(self, run_id=None, show_id=False, show_text=False, brief=False):
+        if brief and (show_id or show_text):
+            raise Problem("brief_excludes_private_fields")
         if (show_id or show_text) and not run_id:
             raise Problem("select_one_run")
-        output(project=self.name,location=str(self.root),archived=self.meta["archived"],
-               busy_or_interrupted=self.lock.exists(),runs=len(self.meta["runs"]))
+        header=dict(archived=self.meta["archived"],busy_or_interrupted=self.lock.exists(),
+                    runs=len(self.meta["runs"]))
+        if not brief:
+            header.update(project=self.name,location=str(self.root))
+        output(**header)
         for key in ([run_id] if run_id else self.meta["runs"]):
             data=self.load(key)
             if data["state"]=="running" and storage_io(lambda: marker_exists(self.lock/key)):
                 data["stop_requested"]=True
+            if brief:
+                for worker,item in data["workers"].items():
+                    events=item["events"]
+                    output(run_id=key,simulated=data["simulated"],worker=worker,
+                           state=item["state"],run_state=data["state"],
+                           delivery=item.get("delivery","unknown"),
+                           stop_requested=data.get("stop_requested",False),
+                           last_code=events[-1].get("code") if events else None,
+                           review=item.get("review","unknown"),cost=data["cost"])
+                continue
             for item in data["workers"].values():
                 item.pop("session_key",None)
                 item.pop("workspace_key",None)
@@ -347,6 +410,7 @@ class Journal:
             raise Problem("invalid_title")
         self.root=project.root
         self.simulated=project.simulated
+        self.reviewed_settings=getattr(project,"reviewed_settings",None)
         self.id=secrets.token_hex(8)
         self.path=self.root/"runs"/(self.id+".json")
         self.stop=project.lock/self.id
@@ -397,15 +461,20 @@ class Journal:
             if "code" in data:
                 entry["code"]=data["code"]
             item["events"].append(entry)
+            if event=="submitting":
+                item.update(submission_started=True,delivery="unknown")
             if event=="sent":
+                item["delivery"]="local_flush"
                 item["sent"]=True
             if data.get("route_verified") is True:
                 item["model_check"]="verified"
             if event=="session_bound":
                 item.update(session_key=data["session_key"],client_history="bound")
+            if event=="received":
+                item.update(delivery="reply_received",review="requires_lead_review")
             if event=="received" and self.save_text:
                 item["answer"]=data["answer"]
-            if event in ("sent","received","failed","alert","preflight_ok","handshake_ok","routes"):
+            if event in ("submitting","sent","received","failed","alert","preflight_ok","handshake_ok","routes"):
                 item["state"]=event
             write(self.path,self.data)
 
@@ -457,8 +526,11 @@ def main(argv=None):
     if os.environ.get("DAGUA_TEAM_WORKER"):
         raise Problem("nested_dispatch_denied")
     argv=sys.argv[1:] if argv is None else argv
-    if not argv:
-        print("大瓜团队 / Dagua Agent Team · 先选协作方式")
+    if not argv or argv==["guide"]:
+        print("大瓜团队 / Dagua Agent Team · 说目标，当前助手分工、收回结果并复核。")
+        print("复制到当前对话 / Copy: 打开大瓜团队，先只介绍，不派工、不启动外部客户端。")
+        print("Codex CLI/IDE $dagua-agent-team  |  Hermes /dagua-agent-team  |  OpenCode @dagua-agent-team")
+        print("宿主委派能力待当前会话确认。原生历史由宿主管理，主会话可能计费。")
         print("1 原生 Native · 由当前会话核对委派工具，无需外部客户端。")
         print("2 外部 External · 指定获准的文字助手，先核对权限和费用。")
         print("3 混合 Mixed · 宿主管原生助手，本工具只记录外部文字任务。")
@@ -481,6 +553,7 @@ def main(argv=None):
         if action=="status":
             opt.add_argument("--run")
             opt.add_argument("--show-text",action="store_true")
+            opt.add_argument("--brief",action="store_true",help="Per-worker progress without text, paths or session IDs")
             opt.add_argument("--show-session-id",action="store_true")
         if action=="stop":
             opt.add_argument("run_id")
@@ -521,7 +594,7 @@ def main(argv=None):
     elif action=="demo":
         return demo(proj,args.continue_from)
     elif action=="status":
-        proj.status(args.run,args.show_session_id,args.show_text)
+        proj.status(args.run,args.show_session_id,args.show_text,args.brief)
     elif action=="stop":
         return proj.stop(args.run_id)
     else:

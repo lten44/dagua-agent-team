@@ -295,11 +295,97 @@ except team.Problem as e:
         self.env["TEST_SCENARIO"]="normal"
         return [sys.executable,"-B","-c",program,str(ROOT/"scripts")]
 
+    def approved(self,boot,flags,payload):
+        preview,=self.call(*flags,command=boot,stdin=payload)
+        self.assertEqual(preview["event"],"awaiting_approval")
+        return [*flags,"--permissions-checked","--approve-plan",preview["plan"]]
+
+    def test_guide_and_preview_do_not_dispatch(self):
+        intro=sp.check_output([*self.cmd,"guide"],cwd=self.home,env=self.env)
+        for prefix in ("$","/","@"):
+            self.assertIn((prefix+"dagua-agent-team").encode(),intro)
+        self.assertFalse(self.base.exists())
+        self.init()
+        boot=self.synthetic_cli()
+        flags=["run","橘子","--host","lead","--allow","worker"]
+        jobs={"worker":"private material"}
+        preview,=self.call(*flags,command=boot,stdin=jobs)
+        self.assertFalse(preview["launched"])
+        self.assertNotIn("private material",str(preview))
+        detail,=self.call(*flags,"--show-payload",command=boot,stdin=jobs)
+        self.assertEqual(detail["workers"]["worker"]["outgoing_text"],d.RULE+jobs["worker"])
+        self.assertEqual(detail["plan"],preview["plan"])
+        for extra,payload,code in [([],jobs,"permissions_not_confirmed"),
+                (["--permissions-checked"],{"worker":"changed"},"plan_changed"),
+                (["--permissions-checked","--save-text"],jobs,"plan_changed"),
+                (["--permissions-checked","--probe","worker"],None,"plan_changed")]:
+            response,=self.call(*flags,*extra,"--approve-plan",preview["plan"],
+                                command=boot,stdin=payload,rc=1)
+            self.assertEqual(response["code"],code)
+        self.assertFalse((self.home/"wire").exists())
+        self.assertEqual(self.call("status","橘子")[0]["runs"],0)
+        self.assertFalse(list((self.root/"work").iterdir()))
+
+    def test_reviewed_plan_cannot_be_replayed(self):
+        self.init()
+        boot=self.synthetic_cli()
+        flags=["run","橘子","--host","lead","--allow","worker"]
+        jobs={"worker":"seed-39"}
+        args=self.approved(boot,flags,jobs)
+        events=self.call(*args,command=boot,stdin=jobs)
+        self.assertEqual([e["event"] for e in events],
+                         ["run_started","submitting","sent","received","run_finished"])
+        self.assertEqual(events[2]["evidence"],"local_flush")
+        worker=self.call("status","橘子")[1]["workers"]["worker"]
+        self.assertEqual(worker["review"],"requires_lead_review")
+        self.assertEqual(worker["delivery"],"reply_received")
+        self.assertEqual(self.call(*args,command=boot,stdin=jobs,rc=1)[0]["code"],"plan_changed")
+        self.assertEqual((self.home/"wire").read_text().count("session/prompt"),1)
+
+    def test_brief_omits_private_fields(self):
+        self.init()
+        run=self.call("demo","橘子")[0]["run_id"]
+        rows=self.call("status","橘子","--brief","--run",run)
+        self.assertEqual(len(rows),3)
+        self.assertNotIn("location",rows[0])
+        for row in rows[1:]:
+            self.assertEqual(row["delivery"],"reply_received")
+            self.assertTrue(row["simulated"])
+            for field in ("task","answer","cwd","session_id","session_key","title","project"):
+                self.assertNotIn(field,row)
+        self.assertEqual(self.call("status","橘子","--brief","--show-text","--run",run,rc=1)[0]["code"],
+                         "brief_excludes_private_fields")
+
+    def test_project_rejects_route_change_before_launch(self):
+        self.init()
+        flags=["run","橘子","--host","lead","--allow","worker"]
+        jobs={"worker":"private"}
+        boot=self.synthetic_cli()
+        args=self.approved(boot,flags,jobs)
+        changed=boot.copy()
+        changed[3]=changed[3].replace('"worker":{}','"worker":{"model":"changed"}')
+        self.assertEqual(self.call(*args,command=changed,stdin=jobs,rc=1)[0]["code"],"plan_changed")
+        self.assertFalse((self.home/"wire").exists())
+        self.assertEqual(self.call("status","橘子")[0]["runs"],0)
+
+    def test_write_failure_does_not_claim_sent(self):
+        replies=iter([{"id":1,"result":{"protocolVersion":1}},
+                      {"id":2,"result":{"sessionId":"s","configOptions":[
+                          {"id":"model","currentValue":"chosen"}]}}])
+        def send(msg):
+            if msg["method"]=="session/prompt":
+                raise BrokenPipeError
+        with patch.object(d,"emit") as emit,self.assertRaises(BrokenPipeError):
+            d.acp(send,lambda:next(replies),None,"test",self.home,"chosen","worker")
+        self.assertEqual([c.args[1] for c in emit.call_args_list],["submitting"])
+
     def test_text_privacy_continuation_and_partial_failure(self):
         self.init()
         boot=self.synthetic_cli()
         flags=["run","橘子","--host","lead","--allow","worker"]
-        result=self.call(*flags,"--allow","other","--keep-session","--title","核算",
+        args=self.approved(boot,[*flags,"--allow","other","--keep-session","--title","核算"],
+                           {"worker":"seed-39","other":"private"})
+        result=self.call(*args,
                          command=boot,stdin={"worker":"seed-39","other":"private"},rc=1)
         self.assertEqual(result[-1]["state"],"partial")
         run=result[0]["run_id"]
@@ -309,7 +395,8 @@ except team.Problem as e:
         self.assertIn("quota",raw)
         self.assertIn("private-test-session",raw)
         self.assertNotIn("private-test-session",str(result))
-        second=self.call(*flags,"--continue-from",run,"--save-text",command=boot,stdin={"worker":"add 4"})
+        args=self.approved(boot,[*flags,"--continue-from",run,"--save-text"],{"worker":"add 4"})
+        second=self.call(*args,command=boot,stdin={"worker":"add 4"})
         saved=json.loads(Path(second[0]["record"]).read_text(encoding="utf8"))
         self.assertEqual(saved["workers"]["worker"]["answer"],"43")
         self.assertEqual(saved["workers"]["worker"]["task"],"add 4")
@@ -324,7 +411,8 @@ except team.Problem as e:
                 self.stop_stream(boot,fault)
 
     def stop_stream(self,boot,fault):
-        cmd=[*boot,"run","橘子","--host","lead","--allow","worker"]
+        flags=["run","橘子","--host","lead","--allow","worker"]
+        cmd=[*boot,*self.approved(boot,flags,{"worker":"sample"})]
         with sp.Popen(cmd,cwd=self.home,env=self.env,stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE) as proc:
             try:
                 proc.stdin.write(b'{"worker":"sample"}')

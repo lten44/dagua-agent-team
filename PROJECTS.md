@@ -1,5 +1,7 @@
 # 在原来的对话里用大瓜团队
 
+**引导测试分支** · 请解压本分支测试包，先打开 **00-START-HERE.html**，按客户端复制口令。下方 Beta 2 发布包不含本次改动。项目入口默认只预览。[权限与执行说明](PROJECTS.md#plan) · 下方旧版 dispatch.py 示例会直接调用客户端，不要当成预览执行。
+
 > [!IMPORTANT]
 > **v1.2.0-beta.2 使用提醒**　第一次请用当前会话的原生协作或离线演示。外部和混合协作仍属实验，只在隔离测试账号和独立客户端配置下用虚构资料试用。新建 Bot 或更换目录不能保证隔离已有记忆。真实调用可能消耗额度，客户端可能保留会话、日志和记忆。请勿手动删除共享数据库。
 >
@@ -49,6 +51,18 @@ python -B scripts/team.py demo soda --continue-from RUN_ID
 
 只适合文字核算、原文校对、方案反例。助手不能通过工具打开本机文件、图片或视频。粘贴经过批准的原文即可，不用主控先概括。工具约束不能替代客户端沙箱。视频盲审仍使用独立的授权入口及其报告目录。
 
+<a id="plan"></a>
+
+### 测试版 · 先预览再决定
+
+项目模式 `team.py run` 默认只生成计划，连探测也不会自动启动客户端。用短名称创建项目需要先得到同意。仅在隔离测试账号内操作。预览会在本地显示目标、模型设置、任务字数、记录范围和费用未知等信息。目录、任务正文和模型线路不要贴到公共渠道。
+
+1. 以下命令首次运行只返回 `awaiting_approval`。核对主控、收件人、权限、费用、保存方式，私下查看准确外发文字可追加 `--show-payload`（会在终端显示原文，客户端协议还可能传递工作目录与会话标识）。
+2. 只有已获用户明确授权且核对客户端工具、隔离账号和费用后，才可用同一输入和参数去掉 `--show-payload`，加 `--permissions-checked --approve-plan 本轮plan值`。每轮独立确认。参数、文本、配置或项目运行列表变化后需要重新预览。拒绝就停在预览。摘要不认证操作者，也无法发现客户端内的账号变化。旧 dispatch.py、审片与原生入口各有自己的权限边界。
+3. `submitting` 仅表示尝试，`sent` 表示本地管道已写入，远端状态未知。Claude 的 communicate 无单独写入回执，可能直接从尝试变为收到结果。`received` 需主控另行核验。收到错误或状态不明时不自动重投。
+
+**English** · Each project run starts with a local preview, including probes. Check recipients, account isolation, tools, cost and data. Use `--show-payload` privately for the exact text. Only with explicit user approval repeat identical input without that switch and add `--permissions-checked --approve-plan DIGEST`. The digest checks changes, not user identity. Legacy commands run directly. A local write does not confirm remote receipt. Verify replies independently.
+
 以下假设当前主控 ID 为 lead，已在 settings.local.json 配好名为 reviewer 的自选 ACP 助手。请按自己的情况替换，不得派给主控或其别名。运行命令时按原规则使用 --host-alias 和逐个 --allow。第一行仅握手，不创建 ACP 会话，也不证明登录或模型可用。--check 仍可能在客户端留下空会话。
 
 ```sh
@@ -57,7 +71,7 @@ echo '{"reviewer":"Remember 39 for this conversation."}' | python -B scripts/tea
 echo '{"reviewer":"Add 4 to that number."}' | python -B scripts/team.py run soda --host lead --allow reviewer --title verify --continue-from RUN_ID
 ```
 
-最后一行的 RUN_ID 使用第二行实际任务的编号，不能用探测编号。预期 43。多路接续时只选明确授权、上轮成功的助手，任务键与名单一致。拒绝跨项目、跨主控、已被后续发题取代的旧轮次和不匹配的模型或目录。失败不会静默新建。客户端自身的路由、权限、登录和历史保留政策仍需本人核对。更换账户后不要接续旧绑定。
+逐行先预览，再按上方步骤批准执行。最后一行的 RUN_ID 使用第二行执行后实际任务的编号，不能用探测编号。预期 43。多路接续时只选明确授权、上轮成功的助手，任务键与名单一致。拒绝跨项目、跨主控、已被后续发题取代的旧轮次和不匹配的模型或目录。失败不会静默新建。客户端自身的路由、权限、登录和历史保留政策仍需本人核对。更换账户后不要接续旧绑定。
 
 | 本地状态 | 能做什么 |
 |---|---|
@@ -77,6 +91,8 @@ echo '{"reviewer":"Add 4 to that number."}' | python -B scripts/team.py run soda
 | 暂时收起来 | archive soda | 禁止新派工，保留索引和工作目录 |
 | 恢复使用 | reopen soda | 重新允许派工，不发题 |
 | 看清理范围 | clean soda | 只预览文件和字节数，已归档且无阻断时给出清单校验值 |
+
+查看精简进度用 `python -B scripts/team.py status soda --brief`。每路只列运行号、助手、执行与回执状态、费用是否已知等，不输出任务原文、路径、标题或客户端会话 ID。模拟结果单独标注。旧记录没有送达证据时显示 unknown。
 
 停止后运行 `python -B scripts/team.py status soda --run RUN_ID` 核对每一路。升级前请用发起任务的版本结束在跑的任务，不混用两个版本控制同一轮。
 

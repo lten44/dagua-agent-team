@@ -89,6 +89,10 @@ def validate_settings(value):
 
 
 def settings():
+    # Keep a reviewed project config stable across worker threads.
+    snapshot = getattr(LOCAL, "reviewed_settings", None)
+    if snapshot is not None:
+        return snapshot
     if not CONFIG.exists():
         return {}
     try:
@@ -240,7 +244,7 @@ def check_stop():
 
 def claude(cmd,env,cwd,task,timeout):
     with sp.Popen(cmd,stdin=sp.PIPE,cwd=cwd,**options(env)) as p:
-        emit(CLAUDE,"sent")
+        emit(CLAUDE,"submitting")
         try:
             deadline=time.monotonic()+timeout
             payload=(RULE+task).encode("utf8")
@@ -357,9 +361,10 @@ def process(agent, cmd, env, cwd, timeout):
 
 
 def agy(send, receive, p, task, cwd):
+    emit(AGY,"submitting")
     send({"event":"user","message":{"content":RULE+task}})
+    emit(AGY,"sent",route="Google OAuth",evidence="local_flush")
     p.stdin.close()
-    emit(AGY,"sent",route="Google OAuth")
     while True:
         m = receive()
         if m.get("event") == "step_update" and m.get("step_update", {}).get("step_type") == "tool":
@@ -410,6 +415,8 @@ def acp(send, receive, p, task, cwd, selected, agent=DSH, *, probe=False, bindin
         nonlocal seq
         seq += 1
         send(dict(jsonrpc="2.0", id=seq, method=method, params=args))
+        if method=="session/prompt":
+            emit(agent,"sent",route_verified=True,evidence="local_flush")
         while True:
             m = receive()
             if not isinstance(m,dict):
@@ -516,7 +523,7 @@ def acp(send, receive, p, task, cwd, selected, agent=DSH, *, probe=False, bindin
         return ""
     if binding:
         binding.save("pending")
-    emit(agent,"sent",route_verified=True)
+    emit(agent,"submitting",route_verified=True)
     res = rpc("session/prompt",sessionId=sid,prompt=[dict(type="text",text=RULE+task)])
     if res.get("stopReason")!="end_turn":
         raise Stop("incomplete")
@@ -561,6 +568,7 @@ def run(agent, task, timeout, gate, listing=False, *, probe=False, track=False, 
     binding = None
     reached_gate = False
     LOCAL.journal = journal
+    LOCAL.reviewed_settings = getattr(journal,"reviewed_settings",None)
     try:
         check_stop()
         cmd,env,selected = prepare_agent(agent,listing)
@@ -639,6 +647,7 @@ def run(agent, task, timeout, gate, listing=False, *, probe=False, track=False, 
             except OSError:
                 emit(agent,"work_retained",directory=cwd.name)
         LOCAL.journal = None
+        LOCAL.reviewed_settings = None
 
 
 def unique_jobs(pairs):
@@ -662,6 +671,9 @@ def main(argv=None, project=None):
     parser.add_argument("--host-alias", action="append", default=[])
     parser.add_argument("--allow", action="append", default=[], help="one approved worker per flag")
     if project:
+        parser.add_argument("--approve-plan",metavar="DIGEST",help="Run only the reviewed project plan")
+        parser.add_argument("--permissions-checked",action="store_true",help="Confirm isolated account, tools and cost approval")
+        parser.add_argument("--show-payload",action="store_true",help="Private preview only. Show outgoing text.")
         mode.add_argument("--continue-from",metavar="RUN",help="Continue selected workers from a recorded run")
         parser.add_argument("--title",default="",help="Short local label, not the task")
         parser.add_argument("--save-text",action="store_true",help="Opt in to local plaintext questions and answers")
@@ -687,7 +699,8 @@ def main(argv=None, project=None):
     if not 10<=args.timeout<=3600:
         parser.error("timeout must be 10..3600")
     try:
-        known=set(BUILTINS)|set(settings().get("acp_agents",{}))
+        config=settings()
+        known=set(BUILTINS)|set(config.get("acp_agents",{}))
     except Stop:
         parser.error("invalid_settings")
     if guarded and not set(args.allow) <= known:
@@ -724,6 +737,9 @@ def main(argv=None, project=None):
         keys[worker]=key
     if args.resume and set(keys)!=set(jobs):
         parser.error("resume_workers_mismatch")
+    if project and not project.simulated:
+        if not project.review(args,jobs,config):
+            return 0
     with (project.record(args,jobs,keys) if project else contextlib.nullcontext()) as journal:
         with concurrent.futures.ThreadPoolExecutor(max_workers=len(jobs)) as pool:
             gate=threading.Barrier(len(jobs))

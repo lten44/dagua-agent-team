@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>从这里开始 · 大瓜团队 / Start here</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1623;color:#f0f6fc;font:16px/1.65 system-ui,"Microsoft Yahei",sans-serif}
+main{width:min(900px,92%);margin:32px auto 70px}header,.row{display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap}
+header{color:#85d5ff;font-size:14px;letter-spacing:.06em}small{color:#b6c5d6;letter-spacing:0}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.3;margin:20px 0 8px}h2{font-size:20px;margin:0 0 12px}
+p{margin:8px 0 14px;color:#c8d5e4}section,details{background:#162537;border:1px solid #34485f;border-radius:14px;padding:20px;margin:14px 0}
+.row{background:#0d1623;border-radius:10px;padding:14px}#prompt{flex:1;min-width:min(225px,100%);user-select:all}
+button,summary{cursor:pointer;font:inherit;font-weight:600}button{background:#6fe2c9;color:#092334;border:0;border-radius:8px;padding:8px 16px}
+code{color:#93dbff;overflow-wrap:anywhere}img{display:block;width:100%;border-radius:12px}figure{margin:12px 0}figcaption{text-align:center;font-size:14px;color:#b9ccdf}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}nav button{background:#22384f;color:#eef5fa;font-size:14px}nav button[aria-pressed=true]{outline:2px solid #6fe2c9}strong{color:#79e4cc}
+a{color:#93dbff}button:focus-visible,summary:focus-visible{outline:3px solid #ffcd75}
+</style>
+<main>
+<header><b>DAGUA / 大瓜团队</b><small>引导测试版 · 本页离线，无需登录</small></header>
+<h1>一句话，让熟悉的 AI 带队干活</h1>
+<p>你说目标，当前助手负责分工、收回答案、核对证据。简单问题直接回答，不用手动开多个窗口。</p>
+<section>
+<h2>第一步 · 选你正在用的助手，复制到当前对话</h2>
+<nav aria-label="选择客户端 / Client">
+<button aria-pressed="true" data-prefix="打开大瓜团队（dagua-agent-team）。">通用</button>
+<button aria-pressed="false" data-prefix="$dagua-agent-team ">Codex CLI / IDE</button>
+<button aria-pressed="false" data-prefix="/dagua-agent-team ">Hermes</button>
+<button aria-pressed="false" data-prefix="@dagua-agent-team ">OpenCode</button>
+</nav>
+<div class="row"><span id="prompt">打开大瓜团队（dagua-agent-team）。请先只介绍用途、当前能否分工、记录和费用。不要派工、读项目、改配置或启动外部客户端。</span><button id="copy">复制口令</button></div>
+<small role="status" id="feedback">选择只会改变上方口令。复制后由你自己发送，主会话可能计费。</small>
+<details><summary>还没安装，或助手找不到技能？</summary>
+<p>把含 SKILL.md 的完整文件夹命名为 <code>dagua-agent-team</code>，只放一份，保留原配置并避免覆盖旧版。按当前客户端的技能目录安装：</p>
+<p>Codex / OpenCode　<code>~/.agents/skills/</code><br>Hermes　当前测试配置的 <code>skills/</code> 目录（默认 <code>~/.hermes/skills/</code>）。</p>
+<p>刷新技能列表，必要时新开主对话。请助手核对技能名、加载权限和实际委派工具。仅解压不代表已加载。不要为了解决发现问题授予全盘权限。</p>
+</details>
+</section>
+<figure><img alt="两路离线模拟分别返回 163 和 30，主控验算" src="docs/demo.gif"><figcaption>离线模拟 · 两个任务分别返回，主控逐项验算。未连接真实客户端。</figcaption></figure>
+<h2>接下来，你可以这样说</h2>
+<details><summary>做漫剧 · 先看分工方案</summary><p>“我想检查一集漫剧的连续性。先告诉我谁查剧本、谁查分镜、要发哪些材料、怎么验收。先别读取或发送资料。”</p></details>
+<details><summary>离线试两轮 · 不调用真实助手</summary><p>在本目录用 Python 3.10+ 运行 <code>python -B scripts/team.py tour</code>。两轮返回 163 / 30 和 164 / 31，随后归档、预览清理。演示会留下合成项目记录。只想试一次可运行 <code>python -B scripts/demo.py</code>。</p></details>
+<details><summary>看进度、停止或退出</summary><p>“告诉我谁在做什么、有没有真的发出、收到了哪些结果、还有哪些没验收。” 原生记录归宿主。用项目模式时可以说“停下这一轮，再查每一路状态，退出前只预览清理”。本地停止不保证远端停费，退出默认保留记录。</p></details>
+<p><strong>权限由你决定。</strong> 外部或混合协作仍属实验。只用隔离测试账号和虚构资料。核对目标、发送原文、工具权限、历史与费用后再决定。新 Bot 不保证隔离。</p>
+<details lang="en"><summary>English · Start here</summary><p>Install the folder containing SKILL.md as dagua-agent-team in your host’s skills directory. In your current chat, paste:</p><div class="row">Open dagua-agent-team. Explain delegation, history and possible costs only. Do not dispatch, access project files, change settings or launch external clients.</div><p>Use the prefix shown above for your client. The animation is a simulation. External integrations require isolated test accounts, separate profiles and explicit approval. See <a href="README.en.md">English guide</a>.</p></details>
+</main>
+<script>
+const promptText=document.querySelector('#prompt'), feedback=document.querySelector('#feedback');
+const suffix=promptText.textContent.slice(document.querySelector('nav button').dataset.prefix.length);
+for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{
+ for(const item of document.querySelectorAll('nav button'))item.setAttribute('aria-pressed',String(item===b));
+ promptText.textContent=b.dataset.prefix+suffix;feedback.textContent='已选 '+b.textContent+'，请复制到对应客户端。';
+};
+document.querySelector('#copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(promptText.textContent);feedback.textContent='已复制。回到你的主对话粘贴即可。'}
+ catch{const s=window.getSelection();s.selectAllChildren(promptText);feedback.textContent='已选中口令，请按 Ctrl+C 或 ⌘C 复制。'}
+};
+</script>
+</html>

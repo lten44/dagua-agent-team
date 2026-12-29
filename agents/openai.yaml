@@ -1,4 +1,4 @@
 interface:
-  display_name: "大瓜团队 · 多助手协作"
-  short_description: "在当前对话里分工验收，按需记录项目、续聊和预览清理范围"
-  default_prompt: "打开 $dagua-agent-team，先看当前会话能否原生委派，介绍协作方式和记录归属，不启动外部客户端。"
+  display_name: "大瓜团队 · 打开使用引导"
+  short_description: "说出目标，让当前助手分工和验收。先只看用法、权限与记录。"
+  default_prompt: "打开 $dagua-agent-team。先只介绍用途、当前能否分工、记录和费用，不派工、不读项目、不启动外部客户端。"

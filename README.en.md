@@ -1,5 +1,7 @@
 # Dagua Agent Team
 
+**Guided preview** · Open **00-START-HERE.html** locally after extracting this test package. Choose your client and copy its first prompt. The Beta 2 download below does not include this preview. Project runs now preview by default. Direct dispatch.py commands below are legacy live commands without that gate. [Plan review](PROJECTS.md#plan)
+
 **Give your usual AI assistant a team.** Describe the goal in your current conversation. The lead divides the work, collects independent answers and checks them against your requirements. You can stay in one chat.
 
 [简体中文](README.md) · [Get started](#start) · [Project records (Chinese)](PROJECTS.md) · [MIT](LICENSE)
@@ -21,6 +23,12 @@ With native delegation and permission to read both sources, one worker notices t
 <a id="start"></a>
 
 ## Get started
+
+**Installing with your assistant?** Paste this into your usual chat with the extracted folder selected.
+
+> Install only dagua-agent-team from this folder for my current client. Preserve previous settings and pause if another copy exists. Do not start external clients or change permissions. Tell me where it was installed, whether you can actually load it, and give me one ready-to-copy prompt for this client. If loaded, show the guide without dispatching.
+
+For manual setup, open 00-START-HERE.html locally. Codex CLI / IDE uses `$dagua-agent-team`, Hermes uses `/dagua-agent-team` and OpenCode uses `@dagua-agent-team`. Check skill discovery and permissions if missing. No automatic pop-up is required.
 
 After loading the skill, say:
 
