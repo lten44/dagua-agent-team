@@ -1,11 +1,11 @@
 # 大瓜 Agent Team
 
-在 Codex 里把活分出去。回信来了，你想看多少？
+在 Codex 里说一次目标，让它分工、收回结果，再帮你核一遍。
 
 | 想怎么用 | 从这里开始 |
 | --- | --- |
 | 只想知道发了什么、对方怎么回 | [极简消息提醒](#simple) · 在当前对话看一句话 |
-| 想看谁在忙、谁回了消息、还剩多少额度 | [完整协作看板](#board) · Agent HUD + 轻量 Skill |
+| 想看协作进度，也想让 Codex 分工、追问、验收 | [完整协作看板](#board) · Agent HUD + 轻量 Skill |
 
 <a id="simple"></a>
 <a id="只用-dsh-也可以"></a>
@@ -30,6 +30,14 @@
 
 ## 完整协作看板
 
+**装了 Agent HUD，还要装大瓜轻量 Skill 吗？**
+
+只想看谁在忙、收发消息、查额度，用 [Agent HUD](https://github.com/jazzenchen/agent-hud-open) 就够了。想把整件事交给 Codex 跟到底，再加[轻量 Skill](skills/dagua-hud-team/SKILL.md)。它是一套写给 Codex 的协作步骤，不用装原版调度器。
+
+- **发出去前**，Codex 拆好任务，说明谁会收到哪些内容、用谁的额度，等你授权。
+- **回信来了**，Codex 把回复和原问题一一对上，标出谁还没回。你要追问，它会找回原会话，连不上就告诉你。
+- **交结果前**，Codex 自己重算、对原文，把发现的错误和依据一起告诉你。
+
 <a href="https://github.com/jazzenchen/agent-hud-open">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jazzenchen/agent-hud-open/v0.7.24/docs/videos/agent-bots-row-dark.webp">
@@ -37,7 +45,7 @@
   </picture>
 </a>
 
-我剪视频时，让 Codex 找反重力算帧数、找 DeepSeek 查字幕。[Agent HUD](https://github.com/jazzenchen/agent-hud-open) 能显示会话和读到的额度。看回信就悬停在消息气泡上，卡片里的「回到会话」要看客户端是否支持。
+比如我让反重力算帧数、DeepSeek 查字幕。原稿是「橘子汽水」，字幕写成「橘子水」。DeepSeek 连着两次说缺的是「气」，Codex 逐字核对，发现缺的是第 3 个字「汽」。这就是我保留验收这一步的原因。😂
 
 <a href="https://github.com/jazzenchen/agent-hud-open"><img src="https://raw.githubusercontent.com/jazzenchen/agent-hud-open/v0.7.24/docs/videos/agent-hud-loop.zh-CN.webp" alt="Agent HUD 官方演示，悬停展开面板、查看会话" width="760"></a>
 
@@ -48,12 +56,10 @@
 
 Windows + HUD 0.7.24 实测两边都能主动回信、原会话追问。真实调用可能扣额度、留历史，先用虚构内容试试。
 
-DSH 需要启用 HUD 插件并保持在线。怕错过气泡，可在「设置 → HUD」把当前屏幕的「消息消失间隔」改为「不消失」。[消息预览与快捷回复已向作者提议](https://github.com/jazzenchen/agent-hud-open/issues/394)。
+DSH 需要启用 HUD 插件并保持在线。悬停在消息气泡上看回信，「回到会话」要看客户端是否支持。怕错过气泡，可在「设置 → HUD」把「消息消失间隔」改为「不消失」。[消息预览与快捷回复已向作者提议](https://github.com/jazzenchen/agent-hud-open/issues/394)。
 
 [轻量版试用卡](skills/dagua-hud-team/START.md) · [轻量版源码](skills/dagua-hud-team/) · [English](README.en.md)
 
 ---
 
-自研调度器暂停开发，原版继续保留。新路线用 HUD 传消息，大瓜 Skill 负责分工、追问和验收。有次 DeepSeek 连着两轮把「汽水」的「汽」认成「气」，所以验收这步我还是留着。😂
-
-两张动图来自 [Agent HUD 官方仓库](https://github.com/jazzenchen/agent-hud-open)，喜欢这排小机器人，欢迎给原作者点颗 ⭐。
+HUD 已经把跨客户端通信做好了，所以我暂停开发自研调度器，原版继续保留。两张动图来自 [Agent HUD 官方仓库](https://github.com/jazzenchen/agent-hud-open)，喜欢这排小机器人，欢迎给原作者点颗 ⭐。
