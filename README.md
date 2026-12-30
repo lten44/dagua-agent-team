@@ -2,7 +2,22 @@
 
 **一句话，让你熟悉的 AI 带着一支团队干活。** 在原来的对话里说出目标，主助手拆分任务、收回各路答案，再按你的标准逐项核对。你不用来回复制消息，也不用手动开好几个聊天窗口。
 
-[English](README.en.md) · [第一次使用](#start) · [安装到 Codex](#install) · [记录与退出](PROJECTS.md) · [MIT](LICENSE)
+[English](README.en.md) · [原版入门](#start) · [原版安装](#install) · [记录与退出](PROJECTS.md) · [MIT](LICENSE)
+
+### 想让 Codex 调反重力和 DeepSeek？推荐用 Agent HUD
+
+**[① 下载 Agent HUD 官方版 ↗](https://github.com/jazzenchen/agent-hud-open/releases/latest)**　｜　**[② 下载大瓜 HUD 轻量版 ZIP](https://raw.githubusercontent.com/lten44/dagua-agent-team/main/docs/downloads/dagua-hud-team-preview1.zip)**　｜　[先看 3 个文件](skills/dagua-hud-team/)
+
+我希望在熟悉的对话里说一次目标，就能让不同助手分头干活。[Agent HUD](https://github.com/jazzenchen/agent-hud-open) 已经做好了跨客户端通信、会话和状态展示。轻量 Skill 只教主助手怎样拆题、跟进回信、发现错误。感谢作者和贡献者，我们直接复用官方客户端。
+
+1. **已有 HUD 就跳过下载。** 仍需自己的助手客户端、账号和可用额度。检查 HUD 的客户端集成与历史访问范围。启动要用的助手，确认主控可使用官方 MCP。DSH 需要运行中的 Harness 插件。
+2. **解压轻量包**，把整个 `dagua-hud-team` 目录放到 `~/.agents/skills/`。已有同名目录先别覆盖。无需 Python，可与原版共存。新开 Codex 对话，复制这句。
+
+> 打开 $dagua-hud-team。让反重力算 24 帧每秒的 5 秒有几帧，让 DSH 检查“春风”和“春凤”差哪个字。先只给我看分工、权限、费用和记录位置，不启动助手，不发题。
+
+**[试用卡与第二轮追问](skills/dagua-hud-team/START.md)** · 测试版，首次建议用隔离账号和虚构内容。实际派工可能消耗额度并留下客户端历史。只用原生助手或继续用原调度器，直接看[原版入门](#start)，无需 HUD。
+
+**我们实际测了什么？** 在 Windows、Agent HUD 0.7.24 上通过官方 MCP 验证了两路派工、原会话追问和主动回信。一次字幕测试中，助手连续两次把「汽」认成「气」，所以收回答案后还要独立核对。未验证其他平台的完整流程。这是社区 Skill，与 Agent HUD 官方独立发布。
 
 ![离线演示：Codex 派工，两条模拟线路回传 163 和 30，分别验算](docs/demo.gif)
 
@@ -24,7 +39,7 @@
 
 <a id="start"></a>
 
-## 第一次使用
+## 原版第一次使用
 
 加载技能后，在当前对话里说：
 

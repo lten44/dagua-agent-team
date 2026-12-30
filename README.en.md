@@ -2,7 +2,20 @@
 
 **Give your usual AI assistant a team.** Describe the goal in your current conversation. The lead divides the work, collects independent answers and checks them against your requirements. You can stay in one chat.
 
-[简体中文](README.md) · [Get started](#start) · [Project records (Chinese)](PROJECTS.md) · [MIT](LICENSE)
+[简体中文](README.md) · [Original skill](#start) · [Project records (Chinese)](PROJECTS.md) · [MIT](LICENSE)
+
+### Recommended for cross-client work · Agent HUD
+
+**[1. Download official Agent HUD ↗](https://github.com/jazzenchen/agent-hud-open/releases/latest)** · **[2. Download the lightweight skill ZIP](https://raw.githubusercontent.com/lten44/dagua-agent-team/main/docs/downloads/dagua-hud-team-preview1.zip)** · [Inspect the files](skills/dagua-hud-team/)
+
+Thanks to the [Agent HUD team](https://github.com/jazzenchen/agent-hud-open) for cross-client messaging, sessions and status. This independent community preview helps your lead split tasks, match replies and verify answers.
+
+1. Already use HUD? Skip its download. Review integration permissions and history access. You still need your own clients, accounts and quota. Enable official MCP in your lead client. DeepSeek Harness needs its running HUD plugin.
+2. Extract the ZIP and put the whole `dagua-hud-team` folder in `~/.agents/skills/` without overwriting existing files. No Python required. Start a new Codex chat and try this prompt.
+
+> Open $dagua-hud-team. Have Antigravity count frames for five seconds at 24 fps and DSH compare “wind” and “wine”. Show only the plan, permissions, costs and record locations. Do not launch clients or send tasks.
+
+Start with isolated accounts and fictional text. Live work may cost credits and leave history. Windows tests with Agent HUD 0.7.24 confirmed MCP dispatch, same-session follow-ups and proactive replies from both clients. One worker repeated a character error twice. Verify answers independently. Other platforms remain unverified. [Trial guide in Chinese](skills/dagua-hud-team/START.md). For native assistants or the original dispatcher, [skip HUD](#start).
 
 ![Two local workers return simulated answers for verification](docs/demo.gif)
 
@@ -20,7 +33,7 @@ With native delegation and permission to read both sources, one worker notices t
 
 <a id="start"></a>
 
-## Get started
+## Get started with the original skill
 
 After loading the skill, say:
 
