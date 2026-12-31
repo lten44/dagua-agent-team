@@ -35,7 +35,7 @@
 只想看谁在忙、收发消息、查额度，用 [Agent HUD](https://github.com/jazzenchen/agent-hud-open) 就够了。想把整件事交给 Codex 跟到底，再加[轻量 Skill](skills/dagua-hud-team/SKILL.md)。它是一套写给 Codex 的协作步骤，不用装原版调度器。
 
 - **发出去前**，Codex 拆好任务，说明谁会收到哪些内容、用谁的额度，等你授权。
-- **回信来了**，Codex 把回复和原问题一一对上，标出谁还没回。你要追问，它会找回原会话，连不上就告诉你。
+- **收结果时**，Codex 直接读各自会话里的答案，核对是哪一题。你要追问，它会接着原会话问，连不上就告诉你。
 - **交结果前**，Codex 自己重算、对原文，把发现的错误和依据一起告诉你。
 
 <a href="https://github.com/jazzenchen/agent-hud-open">
@@ -50,13 +50,13 @@
 <a href="https://github.com/jazzenchen/agent-hud-open"><img src="https://raw.githubusercontent.com/jazzenchen/agent-hud-open/v0.7.24/docs/videos/agent-hud-loop.zh-CN.webp" alt="Agent HUD 官方演示，悬停展开面板、查看会话" width="760"></a>
 
 1. **[下载官方 Agent HUD](https://github.com/jazzenchen/agent-hud-open/releases/latest)**，接好你自己的 AI 客户端。已经装好就跳过。
-2. **[下载大瓜轻量 Skill 测试版](https://raw.githubusercontent.com/lten44/dagua-agent-team/main/docs/downloads/dagua-hud-team-preview1.zip)**，解压后把 `dagua-hud-team` 文件夹放到 `~/.agents/skills/`，新开 Codex 对话说一句：
+2. **[下载大瓜轻量 Skill · Preview 2](https://raw.githubusercontent.com/lten44/dagua-agent-team/main/docs/downloads/dagua-hud-team-preview2.zip)**，解压后把 `dagua-hud-team` 文件夹放到 `~/.agents/skills/`，升级时先把旧版备份到技能目录外。新开 Codex 对话，直接说一句就能试。
 
-> 打开 $dagua-hud-team。让反重力算帧数，让 DeepSeek 查字幕。先告诉我怎么分工、会发出去什么、花谁的额度，等我确认再开始。
+> 让反重力算 25 帧每秒的 8 秒短片有几帧，让 DSH 算 7 盒每盒 6 张的卡片有几张。你把结果收回来核一遍。先看计划，等我确认再发题。
 
-Windows + HUD 0.7.24 实测两边都能主动回信、原会话追问。真实调用可能扣额度、留历史，先用虚构内容试试。
+**实测 4 份答案，0 次手动审批。** Windows + HUD 0.7.24 实测，两位助手各答一题、各追问一轮，Codex 当轮收齐，自动审批保持关闭。只测了纯文字任务。明确要求主动推送、使用其他工具或遇到权限限制时，仍可能需要批准。真实调用可能扣额度、留历史。
 
-DSH 需要启用 HUD 插件并保持在线。悬停在消息气泡上看回信，「回到会话」要看客户端是否支持。怕错过气泡，可在「设置 → HUD」把「消息消失间隔」改为「不消失」。[消息预览与快捷回复已向作者提议](https://github.com/jazzenchen/agent-hud-open/issues/394)。
+自然语言没匹配时，点名 `$dagua-hud-team`。DSH 需要启用 HUD 插件并保持在线。收到推送时，悬停在消息气泡上看回信，「回到会话」要看客户端是否支持。怕错过气泡，可在「设置 → HUD」把「消息消失间隔」改为「不消失」。[消息预览与快捷回复已向作者提议](https://github.com/jazzenchen/agent-hud-open/issues/394)。
 
 [轻量版试用卡](skills/dagua-hud-team/START.md) · [轻量版源码](skills/dagua-hud-team/) · [English](README.en.md)
 

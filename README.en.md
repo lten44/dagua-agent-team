@@ -27,7 +27,7 @@ This uses your host's native delegation. No background pop-ups or guaranteed lin
 [Agent HUD](https://github.com/jazzenchen/agent-hud-open) alone lets you see who's busy, exchange messages and check available quota readings. Add the [lightweight skill](skills/dagua-hud-team/SKILL.md) if you want Codex to manage the task from start to finish. It's a set of instructions for Codex. You don't need the original dispatcher.
 
 - **Before sending**, Codex splits the work, explains who will receive what and whose quota it will use, and waits for authorization.
-- **As replies arrive**, Codex matches each answer to its question and flags missing replies. Ask a follow-up and it uses the original session or tells you why it can't.
+- **To collect results**, Codex reads each session directly and matches the answer to its question. Ask a follow-up and it uses the original session or tells you why it can't.
 - **Before reporting**, Codex recalculates figures or compares the original text and shows the evidence for any corrections.
 
 <a href="https://github.com/jazzenchen/agent-hud-open">
@@ -44,10 +44,14 @@ In one test, Antigravity counted frames while DeepSeek checked subtitles. The sc
 *HUD handles cross-client messaging, so I've paused development of my own dispatcher. The original remains available. Both animations come from [Agent HUD](https://github.com/jazzenchen/agent-hud-open). Give the original project a star if you like those little bots!*
 
 1. [Get official Agent HUD](https://github.com/jazzenchen/agent-hud-open/releases/latest) and connect your own clients.
-2. [Download the lightweight preview](https://raw.githubusercontent.com/lten44/dagua-agent-team/main/docs/downloads/dagua-hud-team-preview1.zip), extract the `dagua-hud-team` folder into `~/.agents/skills/` and start a new Codex chat.
+2. [Download the lightweight skill · Preview 2](https://raw.githubusercontent.com/lten44/dagua-agent-team/main/docs/downloads/dagua-hud-team-preview2.zip), extract the `dagua-hud-team` folder into `~/.agents/skills/` and start a new Codex chat.
 
-> Open $dagua-hud-team. Have Antigravity count frames and DeepSeek check subtitles. Show me the plan, data sharing and costs first. Wait for my approval.
+When upgrading, back up the previous version outside the skills folder first. Try a natural request, or name `$dagua-hud-team` explicitly.
 
-Both clients sent replies and handled follow-ups on Windows with HUD 0.7.24. Keep the DSH plugin online. Hover over a message bubble for the reply. Returning to the original session depends on the client. [Inline previews and quick replies are a feature request](https://github.com/jazzenchen/agent-hud-open/issues/394). Live tasks can use credits and leave history. Start with fictional material.
+> Have Antigravity count frames for eight seconds at 25 fps and DSH count cards in seven boxes of six. Collect and verify the answers. Show me the plan and wait for my approval before sending.
+
+**Four answers, no manual approvals in our test.** On Windows with HUD 0.7.24, Codex read two text answers and two same-session follow-ups with auto-approval off. Explicit push replies, other tools or permission checks may still require approval.
+
+Keep the DSH plugin online. Hover over a message bubble for the reply. Returning to the original session depends on the client. [Inline previews and quick replies are a feature request](https://github.com/jazzenchen/agent-hud-open/issues/394). Live tasks can use credits and leave history. Start with fictional material.
 
 [Skill files](skills/dagua-hud-team/) · [Original guide and demo](https://github.com/lten44/dagua-agent-team/blob/fc7b361aaca45047a80ab8799a349487ecdca9f5/README.en.md) · [简体中文](README.md)
