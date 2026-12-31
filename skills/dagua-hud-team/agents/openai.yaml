@@ -1,6 +1,6 @@
 interface:
   display_name: "大瓜团队 · HUD 轻量版"
-  short_description: "通过 Agent HUD 分工、接收主动回信、原会话追问并独立验收"
+  short_description: "通过 Agent HUD 分工、自动收回结果、原会话追问并独立验收"
   default_prompt: "打开 $dagua-hud-team，先介绍用法、权限和费用，不派工。"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true
